@@ -139,6 +139,22 @@ export default function EditSalesInvoicePage() {
               available.push({ serialNumber: it.serialNumber, status: 'Sold (Current)' });
             }
 
+            let snap: any = {};
+            if (it.itemSnapshot) {
+              try {
+                snap = typeof it.itemSnapshot === 'string' ? JSON.parse(it.itemSnapshot) : it.itemSnapshot;
+              } catch {}
+            }
+            const qtyVal = it.quantity || 1;
+            const rateVal = it.rate || 0;
+            const discVal = it.discount || 0;
+            const totalVal = it.total || 0;
+            const autoTotal = round2(Math.max(0, qtyVal * rateVal - discVal));
+            const isManualTotal =
+              typeof snap.isManualTotal === 'boolean'
+                ? snap.isManualTotal
+                : Math.abs(totalVal - autoTotal) > 0.01;
+
             return {
               id: it.id,
               isInvoiceOnly,
@@ -149,14 +165,15 @@ export default function EditSalesInvoicePage() {
               serialNumber: it.serialNumber || '',
               description: it.description || prod.name || '',
               hsn: it.hsn || (isService ? '9987' : '8471'),
-              quantity: it.quantity || 1,
+              quantity: qtyVal,
               unit: it.unit || 'Pcs',
-              rate: it.rate || 0,
-              discount: it.discount || 0,
+              rate: rateVal,
+              discount: discVal,
               gstPercent: it.gstPercent !== undefined ? it.gstPercent : 0,
               taxableAmount: it.taxableAmount || 0,
               gstAmount: it.gstAmount || 0,
-              total: it.total || 0,
+              total: totalVal,
+              isManualTotal,
               availableSerials: available,
             };
           });
@@ -243,6 +260,7 @@ export default function EditSalesInvoicePage() {
     item.taxableAmount = taxable;
     item.gstAmount = gstAmt;
     item.total = round2(baseAmount);
+    item.isManualTotal = false;
 
     updated[index] = item;
     setItems(updated);
@@ -261,7 +279,11 @@ export default function EditSalesInvoicePage() {
     const disc = parseFloat(it.discount) || 0;
     const effectiveGst = (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : (parseFloat(it.gstPercent) || 0);
 
-    const baseAmount = Math.max(0, qty * rate - disc);
+    // If item is in Manual Total mode, preserve the manually entered total amount
+    const baseAmount = it.isManualTotal
+      ? Math.max(0, parseFloat(it.total) || 0)
+      : Math.max(0, qty * rate - disc);
+
     let taxable = baseAmount;
     let gstAmt = 0;
     if (!isNoTax && !isExempt && taxConfiguration !== 'NONE' && effectiveGst > 0) {
@@ -271,7 +293,62 @@ export default function EditSalesInvoicePage() {
 
     it.taxableAmount = taxable;
     it.gstAmount = gstAmt;
-    it.total = round2(baseAmount);
+    if (!it.isManualTotal) {
+      it.total = round2(baseAmount);
+    }
+
+    updated[index] = it;
+    setItems(updated);
+  };
+
+  const handleManualTotalChange = (index: number, rawVal: string) => {
+    const updated = [...items];
+    const it = { ...updated[index], isManualTotal: true, total: rawVal };
+
+    const numericTotal = Math.max(0, parseFloat(rawVal) || 0);
+    const effectiveGst = (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : (parseFloat(it.gstPercent) || 0);
+
+    let taxable = numericTotal;
+    let gstAmt = 0;
+    if (!isNoTax && !isExempt && taxConfiguration !== 'NONE' && effectiveGst > 0) {
+      taxable = round2(numericTotal / (1 + effectiveGst / 100));
+      gstAmt = round2(numericTotal - taxable);
+    }
+
+    it.taxableAmount = taxable;
+    it.gstAmount = gstAmt;
+
+    updated[index] = it;
+    setItems(updated);
+  };
+
+  const handleToggleManualTotal = (index: number) => {
+    const updated = [...items];
+    const current = updated[index];
+    const nextManual = !current.isManualTotal;
+    const it = { ...current, isManualTotal: nextManual };
+
+    const effectiveGst = (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : (parseFloat(it.gstPercent) || 0);
+
+    if (!nextManual) {
+      // Switched back to Auto: recalculate total from Qty, Rate & Discount
+      const qty = parseFloat(it.quantity) || 1;
+      const rate = parseFloat(it.rate) || 0;
+      const disc = parseFloat(it.discount) || 0;
+      const autoAmount = Math.max(0, qty * rate - disc);
+
+      let taxable = autoAmount;
+      let gstAmt = 0;
+      if (!isNoTax && !isExempt && taxConfiguration !== 'NONE' && effectiveGst > 0) {
+        taxable = round2(autoAmount / (1 + effectiveGst / 100));
+        gstAmt = round2(autoAmount - taxable);
+      }
+      it.taxableAmount = taxable;
+      it.gstAmount = gstAmt;
+      it.total = round2(autoAmount);
+    } else {
+      it.total = round2(Math.max(0, parseFloat(it.total) || 0));
+    }
 
     updated[index] = it;
     setItems(updated);
@@ -441,7 +518,7 @@ export default function EditSalesInvoicePage() {
   };
 
   // Financial Calculations
-  const rawSubtotal = round2(items.reduce((acc, it) => acc + (it.total || 0), 0));
+  const rawSubtotal = round2(items.reduce((acc, it) => acc + (parseFloat(it.total) || 0), 0));
   const discPct = parseFloat(overallDiscountPercent) || 0;
   const overallDiscountAmount = round2((rawSubtotal * discPct) / 100);
   const grandTotal = Math.max(0, round2(rawSubtotal - overallDiscountAmount));
@@ -481,13 +558,16 @@ export default function EditSalesInvoicePage() {
     }
 
     const invalidItem = items.find((i) => {
+      const numericTotal = parseFloat(i.total) || 0;
+      const numericRate = parseFloat(i.rate) || 0;
+      const hasValidPrice = i.isManualTotal ? numericTotal > 0 : numericRate > 0;
       if (i.isInvoiceOnly) {
-        return !(i.description?.trim() || i.productName?.trim()) || i.rate <= 0;
+        return !(i.description?.trim() || i.productName?.trim()) || !hasValidPrice;
       }
-      return !i.productId || i.rate <= 0;
+      return !i.productId || !hasValidPrice;
     });
     if (invalidItem) {
-      alert('Please provide a valid product/item name and selling price (> 0) for all item rows.');
+      alert('Please provide a valid product/item name and selling price or manual total (> 0) for all item rows.');
       return;
     }
 
@@ -535,9 +615,10 @@ export default function EditSalesInvoicePage() {
           rate: it.rate,
           discount: it.discount,
           gstPercent: (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : (parseFloat(it.gstPercent) || 0),
-          taxableAmount: (isNoTax || isExempt || taxConfiguration === 'NONE') ? it.total : it.taxableAmount,
+          taxableAmount: (isNoTax || isExempt || taxConfiguration === 'NONE') ? (parseFloat(it.total) || 0) : it.taxableAmount,
           gstAmount: (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : it.gstAmount,
-          total: it.total,
+          total: round2(parseFloat(it.total) || 0),
+          isManualTotal: Boolean(it.isManualTotal),
         })),
       };
 
@@ -979,14 +1060,38 @@ export default function EditSalesInvoicePage() {
                     )}
 
                     <div>
-                      <label className="block text-slate-600 font-medium mb-1">
-                        Total (₹)
-                      </label>
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <label className="block text-slate-600 font-medium">
+                          Total (₹)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleManualTotal(index)}
+                          className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border transition ${
+                            item.isManualTotal
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                          }`}
+                          title={
+                            item.isManualTotal
+                              ? 'Manual total active — click to switch back to automatic calculation'
+                              : 'Automatic calculation — click to enter manual total'
+                          }
+                        >
+                          {item.isManualTotal ? 'Manual' : 'Auto'}
+                        </button>
+                      </div>
                       <input
-                        type="text"
-                        readOnly
-                        value={formatCurrency(item.total)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 font-mono font-bold tabular-nums"
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={item.total}
+                        onChange={(e) => handleManualTotalChange(index, e.target.value)}
+                        className={`w-full px-3 py-2 rounded-lg text-slate-900 font-mono font-bold tabular-nums focus:outline-none focus:ring-1 focus:ring-slate-900 transition ${
+                          item.isManualTotal
+                            ? 'bg-amber-50/50 border border-amber-400'
+                            : 'bg-white border border-slate-300'
+                        }`}
                       />
                     </div>
                   </div>

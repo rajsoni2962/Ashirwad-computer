@@ -203,6 +203,7 @@ export async function POST(request: Request) {
           taxableAmount: taxable,
           gstAmount: gst,
           total: itemTotal,
+          isManualTotal: Boolean(it.isManualTotal),
         }),
       };
     });

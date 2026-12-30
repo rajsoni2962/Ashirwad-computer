@@ -19,6 +19,7 @@ export interface InvoiceDraftItem {
   taxableAmount: number;
   gstAmount: number;
   total: number;
+  isManualTotal?: boolean;
   availableSerials?: string[];
 }
 

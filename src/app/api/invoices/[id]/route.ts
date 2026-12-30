@@ -409,6 +409,7 @@ export async function PUT(
                 taxableAmount: taxable,
                 gstAmount: gst,
                 total: itemTotal,
+                isManualTotal: Boolean(it.isManualTotal),
               }),
             };
           }),
