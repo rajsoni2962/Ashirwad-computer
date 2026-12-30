@@ -47,6 +47,7 @@ import {
   downloadPdfBlob,
   viewPdfBlob,
   resolveInvoiceDynamicContent,
+  resolveItemWarrantyDisplay,
   requiresGstAccountingReview,
   isValidBusinessGstin,
 } from '@/lib/invoicePdfGenerator';
@@ -921,13 +922,19 @@ export default function InvoicePrintView({
                       <div className="font-bold text-[13px] text-slate-900 leading-snug">
                         {item.description || item.product?.name}
                       </div>
-                      {design.showWarrantyColumn && (item.serialNumber || item.warranty) && (
-                        <div className="text-[11px] font-mono text-purple-700 font-semibold mt-0.5 flex items-center gap-1">
-                          {item.serialNumber && <span>S/N: {item.serialNumber}</span>}
-                          {item.serialNumber && item.warranty && <span>•</span>}
-                          {item.warranty && <span>Warranty: {item.warranty}</span>}
-                        </div>
-                      )}
+                      {(() => {
+                        const warrantyInfo = resolveItemWarrantyDisplay(item);
+                        const hasSerial = Boolean(item.serialNumber);
+                        const hasWarranty = design.showWarrantyColumn && warrantyInfo.show;
+                        if (!hasSerial && !hasWarranty) return null;
+                        return (
+                          <div className="text-[11px] font-mono text-[#1E3A8A] font-semibold mt-0.5 flex flex-wrap items-center gap-1">
+                            {hasSerial && <span>S/N: {item.serialNumber}</span>}
+                            {hasSerial && hasWarranty && <span>•</span>}
+                            {hasWarranty && <span>{warrantyInfo.formatted}</span>}
+                          </div>
+                        );
+                      })()}
                     </td>
                     {design.showHsnColumn && (
                       <td className="py-2.5 px-2 text-center text-slate-600 border-r border-[#CAD5E2]">
@@ -959,24 +966,20 @@ export default function InvoicePrintView({
               <tfoot>
                 <tr className="bg-[#F1F5F9] font-bold text-xs border-t-2 border-[#CAD5E2]">
                   <td
-                    colSpan={(design.showSerialColumn ? 1 : 0) + 1 + (design.showHsnColumn ? 1 : 0)}
-                    className="py-2 px-3 text-center border-r border-[#CAD5E2]"
+                    colSpan={
+                      (design.showSerialColumn ? 1 : 0) +
+                      1 +
+                      (design.showHsnColumn ? 1 : 0) +
+                      1 +
+                      (design.showUnitColumn ? 1 : 0) +
+                      (design.showDiscountColumn ? 1 : 0) +
+                      1
+                    }
+                    className="py-2 px-3 text-right text-slate-900 border-r border-[#CAD5E2]"
                   >
                     Total
                   </td>
-                  <td className="py-2 px-2 text-center font-bold text-slate-900 border-r border-[#CAD5E2]">
-                    {totalQuantity}
-                  </td>
-                  {design.showUnitColumn && (
-                    <td className="py-2 px-2 text-center border-r border-[#CAD5E2]">
-                      {getInvoiceTotalUnitLabel(invoice.items)}
-                    </td>
-                  )}
-                  {design.showDiscountColumn && (
-                    <td className="border-r border-[#CAD5E2]"></td>
-                  )}
-                  <td className="border-r border-[#CAD5E2]"></td>
-                  <td className="py-2 px-3 text-right font-bold text-slate-900 text-[13px]">
+                  <td className="py-2 px-3 text-right font-bold text-slate-900 text-[13px] tabular-nums">
                     {formatCurrency(invoice.subtotal)}
                   </td>
                 </tr>

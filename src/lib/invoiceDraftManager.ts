@@ -20,6 +20,9 @@ export interface InvoiceDraftItem {
   gstAmount: number;
   total: number;
   isManualTotal?: boolean;
+  warranty?: string;
+  warrantyLabel?: string;
+  showWarranty?: boolean;
   availableSerials?: string[];
 }
 

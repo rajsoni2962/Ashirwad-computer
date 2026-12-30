@@ -159,7 +159,19 @@ export async function POST(request: Request) {
       const isInvoiceOnly = Boolean(it.isInvoiceOnly || !it.productId);
       const prod = it.productId ? productMap.get(it.productId) : null;
       const prodName = prod?.name || it.productName || it.description || 'Item';
-      const warranty = prod?.warranty || it.warranty || (isInvoiceOnly ? (it.warranty || null) : '6 Months');
+      const hasExplicitShowWarranty = typeof it.showWarranty === 'boolean';
+      const rawWarrantyText =
+        it.warranty !== undefined && it.warranty !== null
+          ? String(it.warranty).trim()
+          : prod?.warranty || (isInvoiceOnly ? '' : '6 Months');
+      const showWarranty = hasExplicitShowWarranty
+        ? Boolean(it.showWarranty)
+        : Boolean(rawWarrantyText && rawWarrantyText !== 'None' && rawWarrantyText !== 'No Warranty');
+      const warrantyLabel =
+        it.warrantyLabel !== undefined && it.warrantyLabel !== null
+          ? String(it.warrantyLabel).trim()
+          : 'Warranty';
+      const warranty = showWarranty && rawWarrantyText ? rawWarrantyText : null;
       const rate = parseFloat(it.rate) || 0;
       const disc = parseFloat(it.discount) || 0;
       const gstPct = it.gstPercent !== undefined ? parseFloat(it.gstPercent) : 0;
@@ -193,7 +205,9 @@ export async function POST(request: Request) {
           brand: prod?.brand || null,
           model: prod?.model || null,
           hsn,
-          warranty,
+          warranty: rawWarrantyText || null,
+          warrantyLabel,
+          showWarranty,
           serialNumber: it.serialNumber || null,
           quantity: qty,
           unit,

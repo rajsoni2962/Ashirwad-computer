@@ -155,6 +155,22 @@ export default function EditSalesInvoicePage() {
                 ? snap.isManualTotal
                 : Math.abs(totalVal - autoTotal) > 0.01;
 
+            const savedWarrantyLabel =
+              snap.warrantyLabel !== undefined ? String(snap.warrantyLabel) : 'Warranty';
+            const savedWarrantyText =
+              snap.warranty !== undefined && snap.warranty !== null
+                ? String(snap.warranty)
+                : String(it.warranty || '');
+            const savedShowWarranty =
+              typeof snap.showWarranty === 'boolean'
+                ? snap.showWarranty
+                : Boolean(
+                    savedWarrantyText &&
+                      savedWarrantyText !== 'None' &&
+                      savedWarrantyText !== 'No Warranty' &&
+                      savedWarrantyText !== '-'
+                  );
+
             return {
               id: it.id,
               isInvoiceOnly,
@@ -174,6 +190,9 @@ export default function EditSalesInvoicePage() {
               gstAmount: it.gstAmount || 0,
               total: totalVal,
               isManualTotal,
+              warranty: savedWarrantyText,
+              warrantyLabel: savedWarrantyLabel,
+              showWarranty: savedShowWarranty,
               availableSerials: available,
             };
           });
@@ -242,6 +261,13 @@ export default function EditSalesInvoicePage() {
     item.hsn = prod.hsn || (isService ? '9987' : '8471');
     const rememberedUnit = getRememberedProductUnit(prod.id);
     item.unit = rememberedUnit || prod.unit || (isService ? 'Service' : item.unit || 'Pcs');
+    const prodWarranty = String(prod.warranty || '').trim();
+    const hasProdWarranty = Boolean(
+      prodWarranty && prodWarranty !== 'None' && prodWarranty !== 'No Warranty' && prodWarranty !== '-'
+    );
+    item.warranty = hasProdWarranty ? prodWarranty : '';
+    item.warrantyLabel = item.warrantyLabel || 'Warranty';
+    item.showWarranty = hasProdWarranty;
     item.rate = prod.sellingPrice || 0;
     item.gstPercent = prod.gstPercent !== undefined ? prod.gstPercent : 0;
     item.serialNumber = '';
@@ -619,6 +645,9 @@ export default function EditSalesInvoicePage() {
           gstAmount: (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : it.gstAmount,
           total: round2(parseFloat(it.total) || 0),
           isManualTotal: Boolean(it.isManualTotal),
+          warranty: it.warranty ?? '',
+          warrantyLabel: it.warrantyLabel ?? 'Warranty',
+          showWarranty: Boolean(it.showWarranty),
         })),
       };
 
@@ -937,7 +966,7 @@ export default function EditSalesInvoicePage() {
                         type="text"
                         value={item.description}
                         onChange={(e) => handleItemChange(index, 'description', e.target.value)}
-                        placeholder="Specifications or warranty terms"
+                        placeholder="Specifications or item details"
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900"
                       />
                     </div>
@@ -981,6 +1010,53 @@ export default function EditSalesInvoicePage() {
                         />
                       )}
                     </div>
+                  </div>
+
+                  {/* Per-Item Manual Warranty Field & Show Toggle */}
+                  <div className="p-2.5 bg-slate-50/80 rounded-lg border border-slate-200/80 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(item.showWarranty)}
+                          onChange={(e) => handleItemChange(index, 'showWarranty', e.target.checked)}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                        />
+                        <span>Show Warranty on Invoice</span>
+                      </label>
+                      <span className="text-[10px] font-medium text-slate-400">
+                        {item.showWarranty ? 'Visible on PDF' : 'Hidden from PDF'}
+                      </span>
+                    </div>
+
+                    {item.showWarranty && (
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <div className="sm:col-span-4">
+                          <label className="block text-[11px] text-slate-500 font-medium mb-0.5">
+                            Warranty Label
+                          </label>
+                          <input
+                            type="text"
+                            value={item.warrantyLabel ?? 'Warranty'}
+                            onChange={(e) => handleItemChange(index, 'warrantyLabel', e.target.value)}
+                            placeholder="Warranty"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900"
+                          />
+                        </div>
+                        <div className="sm:col-span-8">
+                          <label className="block text-[11px] text-slate-500 font-medium mb-0.5">
+                            Warranty Details
+                          </label>
+                          <input
+                            type="text"
+                            value={item.warranty ?? ''}
+                            onChange={(e) => handleItemChange(index, 'warranty', e.target.value)}
+                            placeholder="e.g. 6 Months, 30 Days Service Warranty"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Qty, Unit, Rate, Discount, GST %, Line Total */}

@@ -137,6 +137,9 @@ export default function NewSalesInvoicePage() {
       gstAmount: 0,
       total: 0,
       isManualTotal: false,
+      warranty: '',
+      warrantyLabel: 'Warranty',
+      showWarranty: false,
       availableSerials: [],
     },
   ]);
@@ -188,6 +191,9 @@ export default function NewSalesInvoicePage() {
         draft.items.map((it: any) => ({
           ...it,
           isManualTotal: Boolean(it.isManualTotal),
+          warranty: it.warranty ?? '',
+          warrantyLabel: it.warrantyLabel ?? 'Warranty',
+          showWarranty: typeof it.showWarranty === 'boolean' ? it.showWarranty : Boolean(it.warranty),
         }))
       );
     }
@@ -350,6 +356,13 @@ export default function NewSalesInvoicePage() {
     item.hsn = prod.hsn || (isService ? '9987' : '8471');
     const rememberedUnit = getRememberedProductUnit(prod.id);
     item.unit = rememberedUnit || prod.unit || (isService ? 'Service' : item.unit || 'Pcs');
+    const prodWarranty = String(prod.warranty || '').trim();
+    const hasProdWarranty = Boolean(
+      prodWarranty && prodWarranty !== 'None' && prodWarranty !== 'No Warranty' && prodWarranty !== '-'
+    );
+    item.warranty = hasProdWarranty ? prodWarranty : '';
+    item.warrantyLabel = item.warrantyLabel || 'Warranty';
+    item.showWarranty = hasProdWarranty;
     item.rate = prod.sellingPrice || 0;
     item.gstPercent = prod.gstPercent !== undefined ? prod.gstPercent : 0;
     item.serialNumber = '';
@@ -822,6 +835,9 @@ export default function NewSalesInvoicePage() {
           gstAmount: (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : it.gstAmount,
           total: round2(parseFloat(it.total) || 0),
           isManualTotal: Boolean(it.isManualTotal),
+          warranty: it.warranty ?? '',
+          warrantyLabel: it.warrantyLabel ?? 'Warranty',
+          showWarranty: Boolean(it.showWarranty),
         })),
       };
 
@@ -1254,9 +1270,56 @@ export default function NewSalesInvoicePage() {
                       type="text"
                       value={it.description}
                       onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                      placeholder="Specifications, warranty terms, or notes"
+                      placeholder="Specifications or item details"
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900"
                     />
+                  </div>
+
+                  {/* Per-Item Manual Warranty Field & Show Toggle */}
+                  <div className="p-2.5 bg-slate-50/80 rounded-lg border border-slate-200/80 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(it.showWarranty)}
+                          onChange={(e) => handleItemChange(idx, 'showWarranty', e.target.checked)}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                        />
+                        <span>Show Warranty on Invoice</span>
+                      </label>
+                      <span className="text-[10px] font-medium text-slate-400">
+                        {it.showWarranty ? 'Visible on PDF' : 'Hidden from PDF'}
+                      </span>
+                    </div>
+
+                    {it.showWarranty && (
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <div className="sm:col-span-4">
+                          <label className="block text-[11px] text-slate-500 font-medium mb-0.5">
+                            Warranty Label
+                          </label>
+                          <input
+                            type="text"
+                            value={it.warrantyLabel ?? 'Warranty'}
+                            onChange={(e) => handleItemChange(idx, 'warrantyLabel', e.target.value)}
+                            placeholder="Warranty"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900"
+                          />
+                        </div>
+                        <div className="sm:col-span-8">
+                          <label className="block text-[11px] text-slate-500 font-medium mb-0.5">
+                            Warranty Details
+                          </label>
+                          <input
+                            type="text"
+                            value={it.warranty ?? ''}
+                            onChange={(e) => handleItemChange(idx, 'warranty', e.target.value)}
+                            placeholder="e.g. 6 Months, 30 Days Service Warranty"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Quantity, Unit, Rate, Discount & Total */}

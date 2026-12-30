@@ -80,6 +80,66 @@ export function getSanitizedInvoiceFilename(invoiceNumber: string) {
 }
 
 /**
+ * Resolves per-item manual warranty display state across PDF, preview, print, and WhatsApp exports.
+ * - If showWarranty is explicitly false, hides warranty label & text completely.
+ * - If showWarranty is explicitly true, displays custom warrantyLabel & warranty text.
+ * - Preserves backward compatibility for historical invoices saved before showWarranty existed.
+ */
+export function resolveItemWarrantyDisplay(item: any): {
+  show: boolean;
+  label: string;
+  text: string;
+  formatted: string;
+} {
+  let snap: any = {};
+  if (item?.itemSnapshot) {
+    try {
+      snap =
+        typeof item.itemSnapshot === 'string'
+          ? JSON.parse(item.itemSnapshot)
+          : item.itemSnapshot;
+    } catch {}
+  }
+
+  const explicitShow =
+    typeof item?.showWarranty === 'boolean'
+      ? item.showWarranty
+      : typeof snap?.showWarranty === 'boolean'
+      ? snap.showWarranty
+      : undefined;
+
+  if (explicitShow === false) {
+    return { show: false, label: '', text: '', formatted: '' };
+  }
+
+  const rawLabel =
+    item?.warrantyLabel !== undefined && item?.warrantyLabel !== null
+      ? String(item.warrantyLabel)
+      : snap?.warrantyLabel !== undefined && snap?.warrantyLabel !== null
+      ? String(snap.warrantyLabel)
+      : 'Warranty';
+  const cleanLabel = rawLabel.replace(/:+$/, '').trim();
+
+  const rawWarranty =
+    explicitShow === true
+      ? String(item?.warranty ?? snap?.warranty ?? '').trim()
+      : String(item?.warranty || snap?.warranty || item?.product?.warranty || '').trim();
+
+  const isBlankWarranty =
+    !rawWarranty ||
+    rawWarranty === 'null' ||
+    rawWarranty === '-' ||
+    (explicitShow !== true && (rawWarranty === 'No Warranty' || rawWarranty === 'None'));
+
+  if (isBlankWarranty) {
+    return { show: false, label: cleanLabel, text: '', formatted: '' };
+  }
+
+  const formatted = cleanLabel ? `${cleanLabel}: ${rawWarranty}` : rawWarranty;
+  return { show: true, label: cleanLabel, text: rawWarranty, formatted };
+}
+
+/**
  * Checks whether a business GSTIN is genuinely configured and valid
  * (never accepts null, empty, or placeholder '24AANPA0000A1Z5').
  */
@@ -1095,27 +1155,26 @@ export async function generateInvoicePdf(
     const splitDesc = doc.splitTextToSize(descText, colDef[1].w - 18);
 
     const rawSerial = String(item.serialNumber || itemSnapshot.serialNumber || '').trim();
-    const rawWarranty = String(
-      item.warranty || itemSnapshot.warranty || item.product?.warranty || ''
-    ).trim();
     const serial = rawSerial && rawSerial !== 'null' && rawSerial !== '-' ? rawSerial : '';
-    const warranty =
-      rawWarranty &&
-      rawWarranty !== 'null' &&
-      rawWarranty !== '-' &&
-      rawWarranty !== 'No Warranty' &&
-      rawWarranty !== 'None'
-        ? rawWarranty
-        : '';
-    const hasExtraNote = Boolean(serial || warranty);
+    const warrantyInfo = resolveItemWarrantyDisplay(item);
+    const extraParts: string[] = [];
+    if (serial) extraParts.push(`S/N: ${serial}`);
+    if (warrantyInfo.show && warrantyInfo.formatted) extraParts.push(warrantyInfo.formatted);
+    const extraStr = extraParts.join('  •  ');
+    doc.setFont(fontFamily, 'bold');
+    doc.setFontSize(7.2);
+    const splitExtra = extraStr ? doc.splitTextToSize(extraStr, colDef[1].w - 18) : [];
+    const hasExtraNote = splitExtra.length > 0;
 
     const lineStep = 11.25;
+    const extraLineStep = 9.5;
     const firstLineBaseline = 15.0;
     const lastDescBaseline = firstLineBaseline + (splitDesc.length - 1) * lineStep;
     const extraBaseline = lastDescBaseline + 12.0;
+    const lastExtraBaseline = extraBaseline + (splitExtra.length - 1) * extraLineStep;
     const rowH = Math.max(
       28.0,
-      (hasExtraNote ? extraBaseline : lastDescBaseline) + 9.0
+      (hasExtraNote ? lastExtraBaseline : lastDescBaseline) + 9.0
     );
 
     // Multi-page overflow check
@@ -1157,16 +1216,14 @@ export async function generateInvoicePdf(
       lineHeightFactor: 1.25,
     });
 
-    // Serial & Warranty Note underneath in deep navy
+    // Serial & Warranty Note underneath in deep navy (wrapped cleanly if long)
     if (hasExtraNote) {
       doc.setFont(fontFamily, 'bold');
       doc.setFontSize(7.2);
       doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-      let extraStr = '';
-      if (serial && warranty) extraStr = `S/N: ${serial}  •  Warranty: ${warranty}`;
-      else if (serial) extraStr = `S/N: ${serial}`;
-      else if (warranty) extraStr = `Warranty: ${warranty}`;
-      doc.text(extraStr, CONTENT_LEFT + colDef[0].w + 10, curRowY + extraBaseline);
+      doc.text(splitExtra, CONTENT_LEFT + colDef[0].w + 10, curRowY + extraBaseline, {
+        lineHeightFactor: 1.3,
+      });
     }
 
     // HSN
@@ -1239,9 +1296,11 @@ export async function generateInvoicePdf(
     curRowY += rowH;
   });
 
-  // Total Row
-  const totalRowH = 22.0;
-  let tx = CONTENT_LEFT;
+  // Total Row (Label + Final Monetary Amount only — total quantity and unit intentionally omitted)
+  const totalRowH = 24.0;
+  const amountColW = colDef[colDef.length - 1].w;
+  const totalLabelSpanW = CONTENT_WIDTH - amountColW;
+
   doc.setDrawColor(
     PDF_COLORS.tableBorder[0],
     PDF_COLORS.tableBorder[1],
@@ -1249,50 +1308,32 @@ export async function generateInvoicePdf(
   );
   doc.setLineWidth(0.75);
 
-  colDef.forEach((col) => {
-    doc.setFillColor(
-      PDF_COLORS.totalRowBg[0],
-      PDF_COLORS.totalRowBg[1],
-      PDF_COLORS.totalRowBg[2]
-    );
-    doc.rect(tx, curRowY, col.w, totalRowH, 'FD');
-    tx += col.w;
-  });
+  // Left spanning cell for "Total" label
+  doc.setFillColor(
+    PDF_COLORS.totalRowBg[0],
+    PDF_COLORS.totalRowBg[1],
+    PDF_COLORS.totalRowBg[2]
+  );
+  doc.rect(CONTENT_LEFT, curRowY, totalLabelSpanW, totalRowH, 'FD');
 
-  // "Total"
+  // Right cell for Total monetary amount
+  doc.setFillColor(
+    PDF_COLORS.totalRowBg[0],
+    PDF_COLORS.totalRowBg[1],
+    PDF_COLORS.totalRowBg[2]
+  );
+  doc.rect(CONTENT_LEFT + totalLabelSpanW, curRowY, amountColW, totalRowH, 'FD');
+
+  // "Total" label neatly right-aligned adjacent to the Amount column
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8.5);
+  doc.setFontSize(9);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.text(
-    'Total',
-    CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w / 2,
-    curRowY + 15,
-    { align: 'center' }
-  );
-
-  // Qty total
-  doc.setFontSize(8.5);
-  doc.text(
-    String(totalQty),
-    CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w + colDef[3].w / 2,
-    curRowY + 15,
-    { align: 'center' }
-  );
-
-  // Unit summary (shows shared unit if uniform across all items, or "—" when mixed)
-  const summaryUnit = getInvoiceTotalUnitLabel(items);
-  doc.setFontSize(summaryUnit.length > 8 ? 7 : 8);
-  doc.text(
-    summaryUnit,
-    CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w + colDef[3].w + colDef[4].w / 2,
-    curRowY + 15,
-    { align: 'center', maxWidth: colDef[4].w - 6 }
-  );
+  doc.text('Total', CONTENT_LEFT + totalLabelSpanW - 12, curRowY + 15.5, { align: 'right' });
 
   // Total Amount
   const subtotalVal = invoice?.subtotal !== undefined ? Number(invoice.subtotal) : grandTotal;
-  doc.setFontSize(9);
-  doc.text(fmtMoney(subtotalVal), CONTENT_RIGHT - 10, curRowY + 15, { align: 'right' });
+  doc.setFontSize(9.5);
+  doc.text(fmtMoney(subtotalVal), CONTENT_RIGHT - 10, curRowY + 15.5, { align: 'right' });
 
   curRowY += totalRowH;
 
