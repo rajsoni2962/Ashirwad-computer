@@ -10,8 +10,12 @@ import {
   Phone,
   Mail,
   MapPin,
-  Landmark
+  Landmark,
+  Plus,
+  X,
+  Ruler,
 } from 'lucide-react';
+import { DEFAULT_INVOICE_UNITS, parseCustomUnits } from '@/lib/units';
 
 export default function BusinessProfilePage() {
   const [formData, setFormData] = useState({
@@ -30,6 +34,9 @@ export default function BusinessProfilePage() {
   });
 
   const [isGstRegistered, setIsGstRegistered] = useState(false);
+  const [customUnits, setCustomUnits] = useState<string[]>([]);
+  const [newUnitInput, setNewUnitInput] = useState('');
+  const [unitSaving, setUnitSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
@@ -44,6 +51,7 @@ export default function BusinessProfilePage() {
           const hasGstin = Boolean(rawGstin && rawGstin.trim() !== '' && rawGstin !== 'null');
           setFormData((prev) => ({ ...prev, ...data.data, gstin: hasGstin ? rawGstin : '' }));
           setIsGstRegistered(hasGstin);
+          setCustomUnits(parseCustomUnits(data.data.customUnits));
         }
       })
       .catch(console.error)
@@ -60,6 +68,7 @@ export default function BusinessProfilePage() {
       const payload = {
         ...formData,
         gstin: isGstRegistered ? (formData.gstin?.trim() || '') : '',
+        customUnits: JSON.stringify(customUnits),
       };
       const res = await fetch('/api/settings', {
         method: 'PUT',
@@ -76,6 +85,53 @@ export default function BusinessProfilePage() {
       setErrorMsg(err.message || 'Network error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleAddReusableUnit = async () => {
+    const clean = newUnitInput.trim();
+    if (!clean) return;
+    setUnitSaving(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/settings/units', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unit: clean }),
+      });
+      const json = await res.json();
+      if (json.success && json.data?.customUnits) {
+        setCustomUnits(json.data.customUnits);
+        setNewUnitInput('');
+        setSuccessMsg(`Unit "${clean}" added to reusable invoice units.`);
+      } else {
+        setErrorMsg(json.error || 'Failed to add unit');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Network error');
+    } finally {
+      setUnitSaving(false);
+    }
+  };
+
+  const handleRemoveReusableUnit = async (unitToRemove: string) => {
+    setUnitSaving(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/settings/units?unit=${encodeURIComponent(unitToRemove)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (json.success && json.data?.customUnits) {
+        setCustomUnits(json.data.customUnits);
+        setSuccessMsg(`Removed custom unit "${unitToRemove}".`);
+      } else {
+        setErrorMsg(json.error || 'Failed to remove unit');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Network error');
+    } finally {
+      setUnitSaving(false);
     }
   };
 
@@ -296,6 +352,92 @@ export default function BusinessProfilePage() {
                   onChange={(e) => setFormData({ ...formData, upiId: e.target.value })}
                   className="w-full px-3.5 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-900 focus:bg-white"
                 />
+              </div>
+            </div>
+          </div>
+
+          {/* Reusable Invoice Units */}
+          <div className="space-y-4">
+            <div className="border-b border-slate-100 pb-3 flex items-center gap-2">
+              <Ruler className="w-4 h-4 text-slate-600" />
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Invoice Units</h2>
+                <p className="text-xs text-slate-400">
+                  Built-in and reusable custom units available during invoice generation.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                  Standard Units
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {DEFAULT_INVOICE_UNITS.map((u) => (
+                    <span
+                      key={u}
+                      className="px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 rounded-lg"
+                    >
+                      {u}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                  Custom Reusable Units
+                </span>
+                {customUnits.length === 0 ? (
+                  <p className="text-xs text-slate-400">No custom units configured yet.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {customUnits.map((u) => (
+                      <span
+                        key={u}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-slate-900 text-white rounded-lg"
+                      >
+                        <span>{u}</span>
+                        <button
+                          type="button"
+                          disabled={unitSaving}
+                          onClick={() => handleRemoveReusableUnit(u)}
+                          className="text-slate-300 hover:text-white transition"
+                          title={`Remove ${u}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 pt-1 max-w-md">
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={newUnitInput}
+                  onChange={(e) => setNewUnitInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddReusableUnit();
+                    }
+                  }}
+                  placeholder="Add custom unit (e.g. Bundle, Carton, Sq.Ft)"
+                  className="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-900 focus:bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={unitSaving || !newUnitInput.trim()}
+                  onClick={handleAddReusableUnit}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition disabled:opacity-50"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Unit</span>
+                </button>
               </div>
             </div>
           </div>

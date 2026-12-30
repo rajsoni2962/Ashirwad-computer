@@ -51,6 +51,7 @@ import {
   isValidBusinessGstin,
 } from '@/lib/invoicePdfGenerator';
 import { getInvoiceDesign, InvoiceDesignConfig, DEFAULT_INVOICE_DESIGN } from '@/lib/invoice-design';
+import { getInvoiceTotalUnitLabel } from '@/lib/units';
 
 interface InvoicePrintViewProps {
   invoice: any;
@@ -237,9 +238,8 @@ export default function InvoicePrintView({
 
   const totalQuantity = invoice.items?.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0) || 0;
 
-  // Generate UPI payment QR link
-  const upiLink = `upi://pay?pa=${encodeURIComponent(business.upiId)}&pn=${encodeURIComponent(business.companyName)}&am=${encodeURIComponent(grandTotal)}&cu=INR&tn=${encodeURIComponent(`Inv ${invoice.invoiceNumber}`)}`;
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(upiLink)}`;
+  // Use official uploaded Ashirwad Technologies payment QR code
+  const qrCodeUrl = '/brand/payment-qr.png';
 
   const handleRestore = async () => {
     if (!confirm('Restore this invoice back to active invoices?')) return;
@@ -969,7 +969,7 @@ export default function InvoicePrintView({
                   </td>
                   {design.showUnitColumn && (
                     <td className="py-2 px-2 text-center border-r border-[#CAD5E2]">
-                      Pcs
+                      {getInvoiceTotalUnitLabel(invoice.items)}
                     </td>
                   )}
                   {design.showDiscountColumn && (
@@ -1031,99 +1031,94 @@ export default function InvoicePrintView({
               )}
             </div>
 
-            {/* Calculations Breakdown */}
-            <div className="col-span-5 space-y-1.5 text-xs">
-              <div className="flex justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-600 font-medium">Sub Total:</span>
-                <span className="font-semibold text-slate-800">{formatCurrency(invoice.subtotal)}</span>
+            {/* Calculations Breakdown (Rebalanced card — Received / Paid and Balance Due omitted) */}
+            <div className="col-span-5 text-xs">
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                AMOUNT SUMMARY:
               </div>
-              {invoice.discountAmount > 0 && (
-                <div className="flex justify-between py-1 border-b border-slate-100 text-emerald-700">
-                  <span className="font-medium">Discount {invoice.discountPercent ? `(${invoice.discountPercent}%)` : ''}:</span>
-                  <span className="font-semibold">- {formatCurrency(invoice.discountAmount)}</span>
-                </div>
-              )}
-              {(() => {
-                const isNoTax = currentInvoice.invoiceType === 'BILL_OF_SUPPLY' || 
-                                currentInvoice.invoiceType === 'NON_GST' || 
-                                currentInvoice.invoiceType === 'PROFORMA' ||
-                                currentInvoice.invoiceType === 'QUOTATION' ||
-                                currentInvoice.invoiceType === 'CASH_MEMO' ||
-                                currentInvoice.taxConfiguration === 'NONE' ||
-                                (!invoice.cgst && !invoice.sgst && !invoice.igst);
-                const isExempt = currentInvoice.taxConfiguration === 'EXEMPT';
-                const isIgst = currentInvoice.taxConfiguration === 'IGST';
-
-                if (isNoTax) return null;
-
-                if (isExempt) {
-                  return (
-                    <div className="flex justify-between py-1 border-b border-slate-100 text-slate-500">
-                      <span>GST (Exempt / Nil-Rated):</span>
-                      <span className="font-medium">₹0.00 (0%)</span>
+              <div className="bg-white rounded-lg border border-[#CBD5E1] overflow-hidden">
+                <div className="px-3 py-2 space-y-1.5">
+                  <div className="flex justify-between py-1 border-b border-slate-100">
+                    <span className="text-slate-600 font-medium">Sub Total:</span>
+                    <span className="font-semibold text-slate-900 tabular-nums">{formatCurrency(invoice.subtotal)}</span>
+                  </div>
+                  {invoice.discountAmount > 0 && (
+                    <div className="flex justify-between py-1 border-b border-slate-100 text-emerald-700">
+                      <span className="font-medium">Discount {invoice.discountPercent ? `(${invoice.discountPercent}%)` : ''}:</span>
+                      <span className="font-semibold tabular-nums">- {formatCurrency(invoice.discountAmount)}</span>
                     </div>
-                  );
-                }
+                  )}
+                  {(() => {
+                    const isNoTax = currentInvoice.invoiceType === 'BILL_OF_SUPPLY' ||
+                                    currentInvoice.invoiceType === 'NON_GST' ||
+                                    currentInvoice.invoiceType === 'PROFORMA' ||
+                                    currentInvoice.invoiceType === 'QUOTATION' ||
+                                    currentInvoice.invoiceType === 'CASH_MEMO' ||
+                                    currentInvoice.taxConfiguration === 'NONE' ||
+                                    (!invoice.cgst && !invoice.sgst && !invoice.igst);
+                    const isExempt = currentInvoice.taxConfiguration === 'EXEMPT';
+                    const isIgst = currentInvoice.taxConfiguration === 'IGST';
 
-                if (isIgst) {
-                  return (
-                    <>
-                      {invoice.taxableAmount > 0 && (
-                        <div className="flex justify-between py-1 border-b border-slate-100">
-                          <span className="text-slate-600 font-medium">Taxable Value:</span>
-                          <span className="font-semibold text-slate-800">{formatCurrency(invoice.taxableAmount)}</span>
-                        </div>
-                      )}
-                      {invoice.igst > 0 && (
-                        <div className="flex justify-between py-1 border-b border-slate-100 text-slate-600">
-                          <span className="font-medium">IGST (18%):</span>
-                          <span>{formatCurrency(invoice.igst)}</span>
-                        </div>
-                      )}
-                    </>
-                  );
-                }
+                    if (isNoTax) return null;
 
-                return (
-                  <>
-                    {invoice.taxableAmount > 0 && (
-                      <div className="flex justify-between py-1 border-b border-slate-100">
-                        <span className="text-slate-600 font-medium">Taxable Value:</span>
-                        <span className="font-semibold text-slate-800">{formatCurrency(invoice.taxableAmount)}</span>
-                      </div>
-                    )}
-                    {invoice.cgst > 0 && (
-                      <div className="flex justify-between py-1 border-b border-slate-100 text-slate-600">
-                        <span className="font-medium">CGST (9%):</span>
-                        <span>{formatCurrency(invoice.cgst)}</span>
-                      </div>
-                    )}
-                    {invoice.sgst > 0 && (
-                      <div className="flex justify-between py-1 border-b border-slate-100 text-slate-600">
-                        <span className="font-medium">SGST (9%):</span>
-                        <span>{formatCurrency(invoice.sgst)}</span>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-              <div className="flex justify-between py-1.5 border-b-2 border-slate-900 text-sm font-bold text-slate-900 items-baseline">
-                <span>Grand Total:</span>
-                <span className="text-lg font-black text-[#4257B8]">
-                  {formatCurrency(grandTotal)}
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-600 font-medium">Received / Paid:</span>
-                <span className="font-bold text-[#059669]">{formatCurrency(paidAmount)}</span>
-              </div>
-              <div className="flex justify-between py-1 text-xs sm:text-sm font-bold items-baseline">
-                <span className={balanceDue > 0 ? 'text-rose-600' : 'text-slate-600'}>
-                  Balance Due:
-                </span>
-                <span className={balanceDue > 0 ? 'text-rose-600 text-sm sm:text-base font-black' : 'text-slate-800'}>
-                  {formatCurrency(balanceDue)}
-                </span>
+                    if (isExempt) {
+                      return (
+                        <div className="flex justify-between py-1 border-b border-slate-100 text-slate-500">
+                          <span>GST (Exempt / Nil-Rated):</span>
+                          <span className="font-medium tabular-nums">₹0.00 (0%)</span>
+                        </div>
+                      );
+                    }
+
+                    if (isIgst) {
+                      return (
+                        <>
+                          {invoice.taxableAmount > 0 && (
+                            <div className="flex justify-between py-1 border-b border-slate-100">
+                              <span className="text-slate-600 font-medium">Taxable Value:</span>
+                              <span className="font-semibold text-slate-800 tabular-nums">{formatCurrency(invoice.taxableAmount)}</span>
+                            </div>
+                          )}
+                          {invoice.igst > 0 && (
+                            <div className="flex justify-between py-1 border-b border-slate-100 text-slate-600">
+                              <span className="font-medium">IGST (18%):</span>
+                              <span className="tabular-nums">{formatCurrency(invoice.igst)}</span>
+                            </div>
+                          )}
+                        </>
+                      );
+                    }
+
+                    return (
+                      <>
+                        {invoice.taxableAmount > 0 && (
+                          <div className="flex justify-between py-1 border-b border-slate-100">
+                            <span className="text-slate-600 font-medium">Taxable Value:</span>
+                            <span className="font-semibold text-slate-800 tabular-nums">{formatCurrency(invoice.taxableAmount)}</span>
+                          </div>
+                        )}
+                        {invoice.cgst > 0 && (
+                          <div className="flex justify-between py-1 border-b border-slate-100 text-slate-600">
+                            <span className="font-medium">CGST (9%):</span>
+                            <span className="tabular-nums">{formatCurrency(invoice.cgst)}</span>
+                          </div>
+                        )}
+                        {invoice.sgst > 0 && (
+                          <div className="flex justify-between py-1 border-b border-slate-100 text-slate-600">
+                            <span className="font-medium">SGST (9%):</span>
+                            <span className="tabular-nums">{formatCurrency(invoice.sgst)}</span>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+                <div className="flex justify-between items-baseline px-3 py-2.5 bg-[#EEF2F9] border-t border-[#CBD5E1] text-sm font-bold text-[#0F172A]">
+                  <span>Grand Total:</span>
+                  <span className="text-base font-black text-[#1E3A8A] tabular-nums">
+                    {formatCurrency(grandTotal)}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

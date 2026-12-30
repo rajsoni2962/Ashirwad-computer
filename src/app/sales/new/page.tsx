@@ -35,7 +35,14 @@ import InvoiceImageModal from '@/components/invoice/InvoiceImageModal';
 import CustomerSearchSelect from '@/components/common/CustomerSearchSelect';
 import ProductSearchSelect from '@/components/common/ProductSearchSelect';
 import InvoiceTypeSelect from '@/components/common/InvoiceTypeSelect';
+import UnitSearchSelect from '@/components/common/UnitSearchSelect';
 import QuickCreateProductModal from '@/components/inventory/QuickCreateProductModal';
+import {
+  parseCustomUnits,
+  getRememberedProductUnit,
+  rememberProductUnit,
+  getLastUsedCustomUnit,
+} from '@/lib/units';
 import {
   InvoiceDraft,
   getLocalDrafts,
@@ -53,6 +60,7 @@ export default function NewSalesInvoicePage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
+  const [customUnits, setCustomUnits] = useState<string[]>([]);
 
   // Document Type & Tax Configuration
   const [invoiceType, setInvoiceType] = useState('NON_GST');
@@ -234,7 +242,7 @@ export default function NewSalesInvoicePage() {
         description: '',
         hsn: '8471',
         quantity: 1,
-        unit: 'Pcs',
+        unit: getLastUsedCustomUnit(),
         rate: 0,
         discount: 0,
         gstPercent: 0,
@@ -296,6 +304,7 @@ export default function NewSalesInvoicePage() {
         if (res.success && res.data) {
           setSettings(res.data);
           setTerms(res.data.terms);
+          setCustomUnits(parseCustomUnits(res.data.customUnits));
         }
       });
   }, []);
@@ -333,6 +342,8 @@ export default function NewSalesInvoicePage() {
     item.isService = isService;
     item.description = prod.name;
     item.hsn = prod.hsn || (isService ? '9987' : '8471');
+    const rememberedUnit = getRememberedProductUnit(prod.id);
+    item.unit = rememberedUnit || prod.unit || (isService ? 'Service' : item.unit || 'Pcs');
     item.rate = prod.sellingPrice || 0;
     item.gstPercent = prod.gstPercent !== undefined ? prod.gstPercent : 0;
     item.serialNumber = '';
@@ -361,6 +372,10 @@ export default function NewSalesInvoicePage() {
   const handleItemChange = (index: number, field: string, val: any) => {
     const updated = [...items];
     const it = { ...updated[index], [field]: val };
+
+    if (field === 'unit' && typeof val === 'string' && val.trim()) {
+      rememberProductUnit(it.isInvoiceOnly ? null : it.productId, val.trim());
+    }
 
     const qty = parseFloat(it.quantity) || 1;
     const rate = parseFloat(it.rate) || 0;
@@ -395,7 +410,7 @@ export default function NewSalesInvoicePage() {
         description: '',
         hsn: '8471',
         quantity: 1,
-        unit: 'Pcs',
+        unit: getLastUsedCustomUnit(),
         rate: 0,
         discount: 0,
         gstPercent: (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : 18,
@@ -422,7 +437,7 @@ export default function NewSalesInvoicePage() {
         serialNumber: '',
         hsn: '8471',
         quantity: 1,
-        unit: 'Pcs',
+        unit: getLastUsedCustomUnit(),
         rate: 0,
         discount: 0,
         gstPercent: effectiveGst,
@@ -1173,8 +1188,8 @@ export default function NewSalesInvoicePage() {
                     />
                   </div>
 
-                  {/* Quantity, Rate, Discount & Total */}
-                  <div className={`grid grid-cols-2 ${isNoTax || isExempt ? 'sm:grid-cols-4' : 'sm:grid-cols-5'} gap-3 text-xs`}>
+                  {/* Quantity, Unit, Rate, Discount & Total */}
+                  <div className={`grid grid-cols-2 ${isNoTax || isExempt ? 'sm:grid-cols-5' : 'sm:grid-cols-6'} gap-3 text-xs`}>
                     <div>
                       <label className="block text-slate-600 font-medium mb-1">Qty</label>
                       <input
@@ -1183,6 +1198,18 @@ export default function NewSalesInvoicePage() {
                         value={it.quantity}
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 font-medium mb-1">Unit</label>
+                      <UnitSearchSelect
+                        value={it.unit || 'Pcs'}
+                        customUnits={customUnits}
+                        onChange={(unit) => handleItemChange(idx, 'unit', unit)}
+                        onUnitCreated={(newUnit) =>
+                          setCustomUnits((prev) => parseCustomUnits([...prev, newUnit]))
+                        }
                       />
                     </div>
 

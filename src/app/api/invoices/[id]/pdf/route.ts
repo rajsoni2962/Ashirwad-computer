@@ -65,6 +65,7 @@ export async function GET(
 
     let logoBase64: string | undefined;
     let signatureBase64: string | undefined;
+    let qrBase64: string | undefined;
 
     try {
       const pngPath = path.join(process.cwd(), 'public', 'brand', 'logo.png');
@@ -82,6 +83,13 @@ export async function GET(
       }
     } catch {}
 
+    try {
+      const qrPath = path.join(process.cwd(), 'public', 'brand', 'payment-qr.png');
+      if (fs.existsSync(qrPath)) {
+        qrBase64 = `data:image/png;base64,${fs.readFileSync(qrPath).toString('base64')}`;
+      }
+    } catch {}
+
     const fonts = loadServerFonts();
     const urlObj = new URL(request.url);
     const baseUrl = urlObj.origin;
@@ -89,6 +97,7 @@ export async function GET(
     const { arrayBuffer, filename } = await generateInvoicePdf(invoice, settings, {
       logoBase64,
       signatureBase64,
+      qrBase64,
       fonts,
       baseUrl,
     });

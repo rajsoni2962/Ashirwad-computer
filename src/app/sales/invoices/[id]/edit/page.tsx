@@ -24,7 +24,14 @@ import Link from 'next/link';
 import CustomerSearchSelect from '@/components/common/CustomerSearchSelect';
 import ProductSearchSelect from '@/components/common/ProductSearchSelect';
 import InvoiceTypeSelect from '@/components/common/InvoiceTypeSelect';
+import UnitSearchSelect from '@/components/common/UnitSearchSelect';
 import QuickCreateProductModal from '@/components/inventory/QuickCreateProductModal';
+import {
+  parseCustomUnits,
+  getRememberedProductUnit,
+  rememberProductUnit,
+  getLastUsedCustomUnit,
+} from '@/lib/units';
 
 export default function EditSalesInvoicePage() {
   const router = useRouter();
@@ -35,6 +42,7 @@ export default function EditSalesInvoicePage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
+  const [customUnits, setCustomUnits] = useState<string[]>([]);
   const [originalInvoice, setOriginalInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -99,7 +107,10 @@ export default function EditSalesInvoicePage() {
       .then(([invRes, custRes, prodRes, setRes]) => {
         if (custRes.success) setCustomers(custRes.data);
         if (prodRes.success) setProducts(prodRes.data);
-        if (setRes.success && setRes.data) setSettings(setRes.data);
+        if (setRes.success && setRes.data) {
+          setSettings(setRes.data);
+          setCustomUnits(parseCustomUnits(setRes.data.customUnits));
+        }
 
         if (invRes.success && invRes.data) {
           const inv = invRes.data;
@@ -212,6 +223,8 @@ export default function EditSalesInvoicePage() {
     item.isService = isService;
     item.description = prod.name;
     item.hsn = prod.hsn || (isService ? '9987' : '8471');
+    const rememberedUnit = getRememberedProductUnit(prod.id);
+    item.unit = rememberedUnit || prod.unit || (isService ? 'Service' : item.unit || 'Pcs');
     item.rate = prod.sellingPrice || 0;
     item.gstPercent = prod.gstPercent !== undefined ? prod.gstPercent : 0;
     item.serialNumber = '';
@@ -238,6 +251,10 @@ export default function EditSalesInvoicePage() {
   const handleItemChange = (index: number, field: string, val: any) => {
     const updated = [...items];
     const it = { ...updated[index], [field]: val };
+
+    if (field === 'unit' && typeof val === 'string' && val.trim()) {
+      rememberProductUnit(it.isInvoiceOnly ? null : it.productId, val.trim());
+    }
 
     const qty = parseFloat(it.quantity) || 1;
     const rate = parseFloat(it.rate) || 0;
@@ -272,7 +289,7 @@ export default function EditSalesInvoicePage() {
         description: '',
         hsn: '8471',
         quantity: 1,
-        unit: 'Pcs',
+        unit: getLastUsedCustomUnit(),
         rate: 0,
         discount: 0,
         gstPercent: (isNoTax || isExempt || taxConfiguration === 'NONE') ? 0 : 18,
@@ -299,7 +316,7 @@ export default function EditSalesInvoicePage() {
         serialNumber: '',
         hsn: '8471',
         quantity: 1,
-        unit: 'Pcs',
+        unit: getLastUsedCustomUnit(),
         rate: 0,
         discount: 0,
         gstPercent: effectiveGst,
@@ -885,8 +902,8 @@ export default function EditSalesInvoicePage() {
                     </div>
                   </div>
 
-                  {/* Qty, Rate, Discount, GST %, Line Total */}
-                  <div className={`grid grid-cols-2 ${isNoTax || isExempt ? 'sm:grid-cols-4' : 'sm:grid-cols-5'} gap-2.5 pt-1 text-xs`}>
+                  {/* Qty, Unit, Rate, Discount, GST %, Line Total */}
+                  <div className={`grid grid-cols-2 ${isNoTax || isExempt ? 'sm:grid-cols-5' : 'sm:grid-cols-6'} gap-2.5 pt-1 text-xs`}>
                     <div>
                       <label className="block text-slate-600 font-medium mb-1">
                         Qty
@@ -897,6 +914,20 @@ export default function EditSalesInvoicePage() {
                         value={item.quantity}
                         onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 font-medium mb-1">
+                        Unit
+                      </label>
+                      <UnitSearchSelect
+                        value={item.unit || 'Pcs'}
+                        customUnits={customUnits}
+                        onChange={(unit) => handleItemChange(index, 'unit', unit)}
+                        onUnitCreated={(newUnit) =>
+                          setCustomUnits((prev) => parseCustomUnits([...prev, newUnit]))
+                        }
                       />
                     </div>
 

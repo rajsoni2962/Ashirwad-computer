@@ -75,6 +75,7 @@ export async function PUT(request: Request) {
         logoUrl: body.logoUrl,
         signatureUrl: body.signatureUrl,
         invoiceDesign: body.invoiceDesign !== undefined ? (typeof body.invoiceDesign === 'object' ? JSON.stringify(body.invoiceDesign) : body.invoiceDesign) : undefined,
+        customUnits: body.customUnits !== undefined ? (Array.isArray(body.customUnits) ? JSON.stringify(body.customUnits) : body.customUnits) : undefined,
       },
       create: {
         id: 'default',

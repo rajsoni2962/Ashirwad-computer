@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { numberToWords, formatDate, getInvoiceTypeTitle, getInvoiceNumberLabel } from './utils';
 import { getInvoiceDesign } from './invoice-design';
+import { getInvoiceTotalUnitLabel } from './units';
 
 // Refined Navy, Silver, White & Light-Grey Palette for Ashirwad Technologies
 export const PDF_COLORS = {
@@ -30,6 +31,7 @@ let cachedArialItalic: string | null = null;
 let cachedArialBoldItalic: string | null = null;
 let cachedLogoBase64: string | null = null;
 let cachedSignatureBase64: string | null = null;
+let cachedPaymentQrBase64: string | null = null;
 
 /**
  * Fast, memory-safe conversion of ArrayBuffer to base64 string in browser environments.
@@ -473,11 +475,12 @@ async function loadAndSetupFonts(doc: jsPDF, options: InvoicePdfOptions = {}): P
 }
 
 /**
- * Loads default brand assets (Original AT Logo & Signature) from disk or public web URL.
+ * Loads default brand assets (Original AT Logo, Signature & Official Payment QR) from disk or public web URL.
  */
 async function loadBrandAssets(options: InvoicePdfOptions = {}) {
   let logoBase64 = options.logoBase64 || cachedLogoBase64 || undefined;
   let signatureBase64 = options.signatureBase64 || cachedSignatureBase64 || undefined;
+  let paymentQrBase64 = options.qrBase64 || cachedPaymentQrBase64 || undefined;
 
   if (typeof window === 'undefined') {
     try {
@@ -504,10 +507,19 @@ async function loadBrandAssets(options: InvoicePdfOptions = {}) {
           cachedSignatureBase64 = signatureBase64;
         }
       }
+
+      if (!paymentQrBase64) {
+        const qrPath = path.join(process.cwd(), 'public', 'brand', 'payment-qr.png');
+        if (fs.existsSync(qrPath)) {
+          const buf = fs.readFileSync(qrPath);
+          paymentQrBase64 = `data:image/png;base64,${buf.toString('base64')}`;
+          cachedPaymentQrBase64 = paymentQrBase64;
+        }
+      }
     } catch {}
 
     // Serverless CDN fallback if assets were not on local disk
-    if ((!logoBase64 || !signatureBase64) && options.baseUrl) {
+    if ((!logoBase64 || !signatureBase64 || !paymentQrBase64) && options.baseUrl) {
       if (!logoBase64) {
         try {
           const res = await fetch(`${options.baseUrl}/brand/logo.png`, { cache: 'force-cache' });
@@ -525,6 +537,16 @@ async function loadBrandAssets(options: InvoicePdfOptions = {}) {
             const ab = await res.arrayBuffer();
             signatureBase64 = `data:image/jpeg;base64,${Buffer.from(ab).toString('base64')}`;
             cachedSignatureBase64 = signatureBase64;
+          }
+        } catch {}
+      }
+      if (!paymentQrBase64) {
+        try {
+          const res = await fetch(`${options.baseUrl}/brand/payment-qr.png`, { cache: 'force-cache' });
+          if (res.ok) {
+            const ab = await res.arrayBuffer();
+            paymentQrBase64 = `data:image/png;base64,${Buffer.from(ab).toString('base64')}`;
+            cachedPaymentQrBase64 = paymentQrBase64;
           }
         } catch {}
       }
@@ -551,9 +573,20 @@ async function loadBrandAssets(options: InvoicePdfOptions = {}) {
         }
       } catch {}
     }
+
+    if (!paymentQrBase64) {
+      try {
+        const res = await fetch('/brand/payment-qr.png');
+        if (res && res.ok) {
+          const buf = await res.arrayBuffer();
+          paymentQrBase64 = `data:image/png;base64,${arrayBufferToBase64(buf)}`;
+          cachedPaymentQrBase64 = paymentQrBase64;
+        }
+      } catch {}
+    }
   }
 
-  return { logoBase64, signatureBase64 };
+  return { logoBase64, signatureBase64, paymentQrBase64 };
 }
 
 /**
@@ -579,7 +612,7 @@ export async function generateInvoicePdf(
   const filename = getSanitizedInvoiceFilename(invoice?.invoiceNumber || 'INVOICE');
 
   // Load TrueType Unicode fonts and brand assets
-  const [fontFamily, { logoBase64, signatureBase64 }] = await Promise.all([
+  const [fontFamily, { logoBase64, signatureBase64, paymentQrBase64 }] = await Promise.all([
     loadAndSetupFonts(doc, options),
     loadBrandAssets(options),
   ]);
@@ -588,7 +621,7 @@ export async function generateInvoicePdf(
   const currencySymbol = fontFamily === 'Arial' ? '₹' : 'Rs. ';
   const fmtMoney = (val: number | null | undefined) => formatPdfCurrency(val, currencySymbol);
 
-  let qrBase64 = options.qrBase64;
+  let qrBase64 = options.qrBase64 || paymentQrBase64;
 
   // 2. Reconstruct Business Snapshot (prioritizing saved immutable snapshot over live settings)
   let bizSnapshot: any = {};
@@ -981,10 +1014,10 @@ export async function generateInvoicePdf(
   let tableY = 289.0;
   const colDef = [
     { id: 'num', label: '#', w: 24.5, align: 'center' },
-    { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 231.2, align: 'left' },
+    { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 226.7, align: 'left' },
     { id: 'hsn', label: 'HSN', w: 49.0, align: 'center' },
     { id: 'qty', label: 'QTY', w: 38.1, align: 'center' },
-    { id: 'unit', label: 'UNIT', w: 43.5, align: 'center' },
+    { id: 'unit', label: 'UNIT', w: 48.0, align: 'center' },
     { id: 'rate', label: 'PRICE /\nUNIT', w: 76.2, align: 'right' },
     { id: 'amount', label: 'AMOUNT', w: 81.5, align: 'right' },
   ];
@@ -1160,15 +1193,15 @@ export async function generateInvoicePdf(
     );
 
     // Unit
-    const unitVal = item.unit || itemSnapshot.unit || 'Pcs';
+    const unitVal = String(item.unit || itemSnapshot.unit || 'Pcs').trim() || 'Pcs';
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
+    doc.setFontSize(unitVal.length > 8 ? 7 : 8);
+    doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
     doc.text(
       unitVal,
       CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w + colDef[3].w + colDef[4].w / 2,
       curRowY + firstLineBaseline,
-      { align: 'center' }
+      { align: 'center', maxWidth: colDef[4].w - 6 }
     );
 
     // Price / Unit
@@ -1246,13 +1279,14 @@ export async function generateInvoicePdf(
     { align: 'center' }
   );
 
-  // Unit
-  doc.setFontSize(8);
+  // Unit summary (shows shared unit if uniform across all items, or "—" when mixed)
+  const summaryUnit = getInvoiceTotalUnitLabel(items);
+  doc.setFontSize(summaryUnit.length > 8 ? 7 : 8);
   doc.text(
-    'Pcs',
+    summaryUnit,
     CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w + colDef[3].w + colDef[4].w / 2,
     curRowY + 15,
-    { align: 'center' }
+    { align: 'center', maxWidth: colDef[4].w - 6 }
   );
 
   // Total Amount
@@ -1378,48 +1412,44 @@ export async function generateInvoicePdf(
   doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
   doc.text('Scan & Pay', qrX + qrSize / 2, qrY + qrSize + 9.5, { align: 'center' });
 
-  // RIGHT BLOCK: FINANCIAL TOTALS (Parallel to boxes)
-  const rightX = 345.0;
-  let calcY = secY + 7.0;
+  // RIGHT BLOCK: REBALANCED FINANCIAL SUMMARY CARD (Sub Total, Discount/Tax, Grand Total)
+  // Note: Received / Paid and Balance Due are intentionally omitted from the invoice PDF.
+  const summaryCardX = 335.0;
+  const summaryCardW = CONTENT_RIGHT - summaryCardX; // 234.5 pt
+  const summaryLabelX = summaryCardX + 12.0;
+  const summaryValX = CONTENT_RIGHT - 12.0;
 
-  // Sub Total Row
-  doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  doc.text('Sub Total:', rightX, calcY);
+  // Heading aligned cleanly with "INVOICE AMOUNT IN WORDS:" on the left
   doc.setFont(fontFamily, 'bold');
-  doc.text(fmtMoney(subtotalVal), CONTENT_RIGHT, calcY, { align: 'right' });
-  doc.setDrawColor(
-    PDF_COLORS.thinDivider[0],
-    PDF_COLORS.thinDivider[1],
-    PDF_COLORS.thinDivider[2]
-  );
-  doc.setLineWidth(0.5);
-  doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
+  doc.setFontSize(7.5);
+  doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
+  doc.text('AMOUNT SUMMARY:', summaryCardX, secY);
 
-  // Discount Row (if applicable)
+  // Build breakdown rows dynamically so the card height fits cleanly with zero wasted space
+  const summaryRows: Array<{
+    label: string;
+    value: string;
+    boldValue?: boolean;
+    color?: number[];
+  }> = [
+    {
+      label: 'Sub Total:',
+      value: fmtMoney(subtotalVal),
+      boldValue: true,
+      color: PDF_COLORS.bodyText,
+    },
+  ];
+
   const discountAmt = Number(invoice?.discountAmount) || 0;
   if (discountAmt > 0) {
-    calcY += 18.0;
-    const discLabel = invoice?.discountPercent
-      ? `Discount (${invoice.discountPercent}%):`
-      : 'Discount:';
-    doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(PDF_COLORS.received[0], PDF_COLORS.received[1], PDF_COLORS.received[2]);
-    doc.text(discLabel, rightX, calcY);
-    doc.setFont(fontFamily, 'bold');
-    doc.text(`- ${fmtMoney(discountAmt)}`, CONTENT_RIGHT, calcY, { align: 'right' });
-    doc.setDrawColor(
-      PDF_COLORS.thinDivider[0],
-      PDF_COLORS.thinDivider[1],
-      PDF_COLORS.thinDivider[2]
-    );
-    doc.setLineWidth(0.5);
-    doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
+    summaryRows.push({
+      label: invoice?.discountPercent ? `Discount (${invoice.discountPercent}%):` : 'Discount:',
+      value: `- ${fmtMoney(discountAmt)}`,
+      boldValue: true,
+      color: PDF_COLORS.received,
+    });
   }
 
-  // Tax Rows (Taxable Value, CGST, SGST, IGST) - only when GST applies
   const isNoTax =
     invoice?.invoiceType === 'BILL_OF_SUPPLY' ||
     invoice?.invoiceType === 'NON_GST' ||
@@ -1433,159 +1463,142 @@ export async function generateInvoicePdf(
 
   if (!isNoTax) {
     if (isExempt) {
-      calcY += 18.0;
-      doc.setFont(fontFamily, 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
-      doc.text('GST (Exempt / Nil-Rated):', rightX, calcY);
-      doc.text(`${fmtMoney(0)} (0%)`, CONTENT_RIGHT, calcY, { align: 'right' });
+      summaryRows.push({
+        label: 'GST (Exempt / Nil-Rated):',
+        value: `${fmtMoney(0)} (0%)`,
+        color: PDF_COLORS.muted,
+      });
+    } else if (isIgst) {
+      if (invoice?.taxableAmount > 0) {
+        summaryRows.push({
+          label: 'Taxable Value:',
+          value: fmtMoney(invoice.taxableAmount),
+          color: PDF_COLORS.bodyText,
+        });
+      }
+      if (invoice?.igst > 0) {
+        summaryRows.push({
+          label: 'IGST (18%):',
+          value: fmtMoney(invoice.igst),
+          color: PDF_COLORS.bodyText,
+        });
+      }
+    } else {
+      if (invoice?.taxableAmount > 0) {
+        summaryRows.push({
+          label: 'Taxable Value:',
+          value: fmtMoney(invoice.taxableAmount),
+          color: PDF_COLORS.bodyText,
+        });
+      }
+      if (invoice?.cgst > 0) {
+        summaryRows.push({
+          label: 'CGST (9%):',
+          value: fmtMoney(invoice.cgst),
+          color: PDF_COLORS.bodyText,
+        });
+      }
+      if (invoice?.sgst > 0) {
+        summaryRows.push({
+          label: 'SGST (9%):',
+          value: fmtMoney(invoice.sgst),
+          color: PDF_COLORS.bodyText,
+        });
+      }
+    }
+  }
+
+  if (invoice?.roundOff && invoice.roundOff !== 0) {
+    summaryRows.push({
+      label: 'Round-Off:',
+      value: `${invoice.roundOff > 0 ? '+' : ''}${fmtMoney(invoice.roundOff)}`,
+      color: PDF_COLORS.bodyText,
+    });
+  }
+
+  const rowStepH = 22.0;
+  const topPad = 10.0;
+  const grandTotalBarH = 36.0;
+  const summaryCardY = box1Y;
+  const rowsAreaH = topPad + summaryRows.length * rowStepH + 4.0;
+  const summaryCardH = rowsAreaH + grandTotalBarH;
+
+  // Outer silver-bordered card
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(
+    PDF_COLORS.tableBorder[0],
+    PDF_COLORS.tableBorder[1],
+    PDF_COLORS.tableBorder[2]
+  );
+  doc.setLineWidth(0.9);
+  doc.roundedRect(summaryCardX, summaryCardY, summaryCardW, summaryCardH, 7, 7, 'FD');
+
+  // Subtle navy-tinted Grand Total footer strip inside the card
+  const grandBarY = summaryCardY + rowsAreaH;
+  doc.setFillColor(
+    PDF_COLORS.tableHeaderBg[0],
+    PDF_COLORS.tableHeaderBg[1],
+    PDF_COLORS.tableHeaderBg[2]
+  );
+  doc.roundedRect(summaryCardX + 0.5, grandBarY, summaryCardW - 1.0, grandTotalBarH - 0.5, 6, 6, 'F');
+  // Square off top corners of the Grand Total strip so it joins cleanly with the card body
+  doc.rect(summaryCardX + 0.5, grandBarY, summaryCardW - 1.0, 8, 'F');
+
+  // Crisp top border separating breakdown rows from Grand Total
+  doc.setDrawColor(
+    PDF_COLORS.tableBorder[0],
+    PDF_COLORS.tableBorder[1],
+    PDF_COLORS.tableBorder[2]
+  );
+  doc.setLineWidth(0.75);
+  doc.line(summaryCardX, grandBarY, CONTENT_RIGHT, grandBarY);
+
+  // Render breakdown rows
+  let calcY = summaryCardY + topPad + 11.0;
+  summaryRows.forEach((row, idx) => {
+    const col = row.color || PDF_COLORS.bodyText;
+    doc.setFont(fontFamily, 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(col[0], col[1], col[2]);
+    doc.text(row.label, summaryLabelX, calcY);
+
+    doc.setFont(fontFamily, row.boldValue ? 'bold' : 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(
+      row.boldValue ? PDF_COLORS.mainText[0] : col[0],
+      row.boldValue ? PDF_COLORS.mainText[1] : col[1],
+      row.boldValue ? PDF_COLORS.mainText[2] : col[2]
+    );
+    doc.text(row.value, summaryValX, calcY, { align: 'right' });
+
+    if (idx < summaryRows.length - 1) {
       doc.setDrawColor(
         PDF_COLORS.thinDivider[0],
         PDF_COLORS.thinDivider[1],
         PDF_COLORS.thinDivider[2]
       );
       doc.setLineWidth(0.5);
-      doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-    } else if (isIgst) {
-      if (invoice?.taxableAmount > 0) {
-        calcY += 18.0;
-        doc.setFont(fontFamily, 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-        doc.text('Taxable Value:', rightX, calcY);
-        doc.text(fmtMoney(invoice.taxableAmount), CONTENT_RIGHT, calcY, { align: 'right' });
-        doc.setDrawColor(
-          PDF_COLORS.thinDivider[0],
-          PDF_COLORS.thinDivider[1],
-          PDF_COLORS.thinDivider[2]
-        );
-        doc.setLineWidth(0.5);
-        doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-      }
-      if (invoice?.igst > 0) {
-        calcY += 18.0;
-        doc.setFont(fontFamily, 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-        doc.text('IGST (18%):', rightX, calcY);
-        doc.text(fmtMoney(invoice.igst), CONTENT_RIGHT, calcY, { align: 'right' });
-        doc.setDrawColor(
-          PDF_COLORS.thinDivider[0],
-          PDF_COLORS.thinDivider[1],
-          PDF_COLORS.thinDivider[2]
-        );
-        doc.setLineWidth(0.5);
-        doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-      }
-    } else {
-      if (invoice?.taxableAmount > 0) {
-        calcY += 18.0;
-        doc.setFont(fontFamily, 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-        doc.text('Taxable Value:', rightX, calcY);
-        doc.text(fmtMoney(invoice.taxableAmount), CONTENT_RIGHT, calcY, { align: 'right' });
-        doc.setDrawColor(
-          PDF_COLORS.thinDivider[0],
-          PDF_COLORS.thinDivider[1],
-          PDF_COLORS.thinDivider[2]
-        );
-        doc.setLineWidth(0.5);
-        doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-      }
-      if (invoice?.cgst > 0) {
-        calcY += 18.0;
-        doc.setFont(fontFamily, 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-        doc.text('CGST (9%):', rightX, calcY);
-        doc.text(fmtMoney(invoice.cgst), CONTENT_RIGHT, calcY, { align: 'right' });
-        doc.setDrawColor(
-          PDF_COLORS.thinDivider[0],
-          PDF_COLORS.thinDivider[1],
-          PDF_COLORS.thinDivider[2]
-        );
-        doc.setLineWidth(0.5);
-        doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-      }
-      if (invoice?.sgst > 0) {
-        calcY += 18.0;
-        doc.setFont(fontFamily, 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-        doc.text('SGST (9%):', rightX, calcY);
-        doc.text(fmtMoney(invoice.sgst), CONTENT_RIGHT, calcY, { align: 'right' });
-        doc.setDrawColor(
-          PDF_COLORS.thinDivider[0],
-          PDF_COLORS.thinDivider[1],
-          PDF_COLORS.thinDivider[2]
-        );
-        doc.setLineWidth(0.5);
-        doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-      }
+      doc.line(summaryLabelX, calcY + 7.5, summaryValX, calcY + 7.5);
     }
-  }
+    calcY += rowStepH;
+  });
 
-  // Round-off (if applicable)
-  if (invoice?.roundOff && invoice.roundOff !== 0) {
-    calcY += 18.0;
-    doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-    doc.text('Round-Off:', rightX, calcY);
-    doc.text(`${invoice.roundOff > 0 ? '+' : ''}${fmtMoney(invoice.roundOff)}`, CONTENT_RIGHT, calcY, {
-      align: 'right',
-    });
-    doc.setDrawColor(
-      PDF_COLORS.thinDivider[0],
-      PDF_COLORS.thinDivider[1],
-      PDF_COLORS.thinDivider[2]
-    );
-    doc.setLineWidth(0.5);
-    doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-  }
-
-  // Grand Total Row (12 pt bold, deep navy #1E3A8A)
-  calcY += 28.0;
+  // Render Grand Total inside the highlighted bar
+  const grandBaselineY = grandBarY + 22.5;
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(12);
+  doc.setFontSize(11.5);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.text('Grand Total:', rightX, calcY);
+  doc.text('Grand Total:', summaryLabelX, grandBaselineY);
+
+  doc.setFont(fontFamily, 'bold');
+  doc.setFontSize(12.5);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text(fmtMoney(grandTotal), CONTENT_RIGHT, calcY, { align: 'right' });
-  doc.setDrawColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.setLineWidth(0.75);
-  doc.line(rightX, calcY + 7.0, CONTENT_RIGHT, calcY + 7.0);
+  doc.text(fmtMoney(grandTotal), summaryValX, grandBaselineY, { align: 'right' });
 
-  // Received / Paid Row (8.5 pt bold, #059669)
-  calcY += 23.0;
-  doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  doc.text('Received / Paid:', rightX, calcY);
-  doc.setFont(fontFamily, 'bold');
-  doc.setTextColor(PDF_COLORS.received[0], PDF_COLORS.received[1], PDF_COLORS.received[2]);
-  doc.text(fmtMoney(paidAmount), CONTENT_RIGHT, calcY, { align: 'right' });
-  doc.setDrawColor(
-    PDF_COLORS.thinDivider[0],
-    PDF_COLORS.thinDivider[1],
-    PDF_COLORS.thinDivider[2]
-  );
-  doc.setLineWidth(0.5);
-  doc.line(rightX, calcY + 6.0, CONTENT_RIGHT, calcY + 6.0);
-
-  // Balance Due Row (9 pt bold, #334155, or red if > 0)
-  calcY += 22.0;
-  doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  doc.text('Balance Due:', rightX, calcY);
-  const dueColor = balanceDue > 0 ? PDF_COLORS.balanceDueRed : PDF_COLORS.bodyText;
-  doc.setTextColor(dueColor[0], dueColor[1], dueColor[2]);
-  doc.text(fmtMoney(balanceDue), CONTENT_RIGHT, calcY, { align: 'right' });
+  const summaryCardBottom = summaryCardY + summaryCardH;
 
   // 6. SECTION DIVIDER ABOVE TERMS & SIGNATORY
-  const termsDividerY = Math.max(615.0, box3Y + box3H + 14.0, calcY + 18.0);
+  const termsDividerY = Math.max(box3Y + box3H + 16.0, summaryCardBottom + 16.0);
   doc.setDrawColor(
     PDF_COLORS.thinDivider[0],
     PDF_COLORS.thinDivider[1],
