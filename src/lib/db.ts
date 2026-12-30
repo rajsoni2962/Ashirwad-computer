@@ -95,7 +95,57 @@ function createGuardedPrismaClient(url?: string): PrismaClient {
     },
   });
 
-  return guardedClient as unknown as PrismaClient;
+  return wrapWithTransactionRetry(guardedClient as unknown as PrismaClient);
+}
+
+/**
+ * Detects MongoDB / Prisma transient write-conflict or deadlock errors (P2034)
+ * that are safely retryable per MongoDB ACID transaction guidelines.
+ */
+function isRetryableTransactionError(err: any): boolean {
+  if (!err) return false;
+  if (err.code === 'P2034') return true;
+  const msg = String(err.message || '').toLowerCase();
+  return (
+    msg.includes('write conflict') ||
+    msg.includes('deadlock') ||
+    msg.includes('transienttransactionerror') ||
+    msg.includes('please retry your transaction')
+  );
+}
+
+function wrapWithTransactionRetry(client: PrismaClient): PrismaClient {
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop === '$transaction') {
+        return async (...args: any[]) => {
+          const maxAttempts = 5;
+          let lastError: any;
+
+          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+              return await (target.$transaction as any)(...args);
+            } catch (err: any) {
+              lastError = err;
+              if (attempt < maxAttempts && isRetryableTransactionError(err)) {
+                const backoffMs = Math.min(1500, 120 * Math.pow(2, attempt - 1)) + Math.floor(Math.random() * 100);
+                console.warn(
+                  `MongoDB transaction write conflict (attempt ${attempt}/${maxAttempts}), retrying in ${backoffMs}ms...`
+                );
+                await new Promise((resolve) => setTimeout(resolve, backoffMs));
+                continue;
+              }
+              throw err;
+            }
+          }
+          throw lastError;
+        };
+      }
+
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 }
 
 const globalForPrisma = globalThis as unknown as {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ShoppingCart,
@@ -25,6 +25,7 @@ import {
   PackagePlus,
   ShieldOff,
   ChevronDown,
+  Loader2,
 } from 'lucide-react';
 import { formatCurrency, numberToWords, getInvoiceTypeTitle, getInvoiceTypeLabel, getTaxConfigLabel } from '@/lib/utils';
 import { isValidBusinessGstin } from '@/lib/invoicePdfGenerator';
@@ -675,7 +676,12 @@ export default function NewSalesInvoicePage() {
     createdInvoice,
   ]);
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
   const handleCreateInvoice = async () => {
+    if (submittingRef.current || isSubmitting) return;
+
     if (!customerId) {
       alert('Please select or add a Customer');
       return;
@@ -691,6 +697,9 @@ export default function NewSalesInvoicePage() {
       alert('Please provide a valid product/item name and selling price (> 0) for all item rows.');
       return;
     }
+
+    submittingRef.current = true;
+    setIsSubmitting(true);
 
     try {
       const payload = {
@@ -752,6 +761,9 @@ export default function NewSalesInvoicePage() {
     } catch (err: any) {
       console.error(err);
       alert('Error creating invoice');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -821,10 +833,15 @@ export default function NewSalesInvoicePage() {
 
           <button
             onClick={handleCreateInvoice}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-lg shadow-xs transition inline-flex items-center gap-2"
+            disabled={isSubmitting}
+            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-lg shadow-xs transition inline-flex items-center gap-2"
           >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Create {invoiceType === 'QUOTATION' ? 'Quotation' : invoiceType === 'CASH_MEMO' ? 'Cash Memo' : 'Invoice'}</span>
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+            <span>
+              {isSubmitting
+                ? 'Creating...'
+                : `Create ${invoiceType === 'QUOTATION' ? 'Quotation' : invoiceType === 'CASH_MEMO' ? 'Cash Memo' : 'Invoice'}`}
+            </span>
           </button>
         </div>
       </div>
@@ -1379,10 +1396,15 @@ export default function NewSalesInvoicePage() {
               <button
                 type="button"
                 onClick={handleCreateInvoice}
-                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-2 mt-4"
+                disabled={isSubmitting}
+                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-lg shadow-xs transition flex items-center justify-center gap-2 mt-4"
               >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Create {invoiceType === 'QUOTATION' ? 'Quotation' : invoiceType === 'CASH_MEMO' ? 'Cash Memo' : 'Invoice'}</span>
+                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                <span>
+                  {isSubmitting
+                    ? 'Creating...'
+                    : `Create ${invoiceType === 'QUOTATION' ? 'Quotation' : invoiceType === 'CASH_MEMO' ? 'Cash Memo' : 'Invoice'}`}
+                </span>
               </button>
             </div>
           </div>

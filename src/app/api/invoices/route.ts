@@ -207,21 +207,28 @@ export async function POST(request: Request) {
       };
     });
 
-    // 2. Perform atomic transaction with generous timeout and connection wait
+    // 2. Perform atomic transaction with generous timeout and automatic P2034 write-conflict retry
     const createdInvoice = await db.$transaction(
       async (tx) => {
-        // Resolve unique invoice number
-        const prefix = settings?.invoicePrefix || 'AT/2026/';
-        let nextNum = settings?.nextInvoiceNumber || 110;
+        // Re-read settings inside transaction so retries always observe the latest counter
+        const txSettings = await tx.businessSettings.findUnique({ where: { id: 'default' } });
+        const prefix = txSettings?.invoicePrefix || settings?.invoicePrefix || 'AT/2026/';
+        let nextNum = txSettings?.nextInvoiceNumber || settings?.nextInvoiceNumber || 110;
         let invoiceNumber = `${prefix}${nextNum}`;
         while (await tx.invoice.findUnique({ where: { invoiceNumber } })) {
           nextNum++;
           invoiceNumber = `${prefix}${nextNum}`;
         }
 
-        await tx.businessSettings.update({
+        await tx.businessSettings.upsert({
           where: { id: 'default' },
-          data: { nextInvoiceNumber: nextNum + 1 },
+          update: { nextInvoiceNumber: nextNum + 1 },
+          create: {
+            id: 'default',
+            companyName: businessSnapshot.companyName,
+            invoicePrefix: prefix,
+            nextInvoiceNumber: nextNum + 1,
+          },
         });
 
         // Create the Invoice record with frozen snapshots & on-demand PDF metadata
@@ -330,7 +337,7 @@ export async function POST(request: Request) {
           }
 
           if (paid > 0) {
-            const payNum = `PAY-SALE-${Date.now().toString().slice(-6)}`;
+            const payNum = `PAY-SALE-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
             await tx.payment.create({
               data: {
                 paymentNumber: payNum,

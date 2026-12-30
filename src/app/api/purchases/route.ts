@@ -97,9 +97,15 @@ export async function POST(request: Request) {
         purchaseNumber = `${prefix}${nextNum}`;
       }
 
-      await tx.businessSettings.update({
+      await tx.businessSettings.upsert({
         where: { id: 'default' },
-        data: { nextPurchaseNumber: nextNum + 1 },
+        update: { nextPurchaseNumber: nextNum + 1 },
+        create: {
+          id: 'default',
+          companyName: 'ASHIRWAD TECHNOLOGIES',
+          purchasePrefix: prefix,
+          nextPurchaseNumber: nextNum + 1,
+        },
       });
 
       // 2. Create the Purchase record

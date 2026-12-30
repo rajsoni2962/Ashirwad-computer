@@ -65,18 +65,25 @@ export async function POST(
 
     // 4. Atomic conversion transaction
     const taxInvoice = await db.$transaction(async (tx) => {
-      // A. Generate unique next tax invoice number
-      const prefix = settings?.invoicePrefix || 'AT/2026/';
-      let nextNum = settings?.nextInvoiceNumber || 110;
+      // A. Re-read settings inside transaction so P2034 retries always see fresh counter
+      const txSettings = await tx.businessSettings.findUnique({ where: { id: 'default' } });
+      const prefix = txSettings?.invoicePrefix || settings?.invoicePrefix || 'AT/2026/';
+      let nextNum = txSettings?.nextInvoiceNumber || settings?.nextInvoiceNumber || 110;
       let invoiceNumber = `${prefix}${nextNum}`;
       while (await tx.invoice.findUnique({ where: { invoiceNumber } })) {
         nextNum++;
         invoiceNumber = `${prefix}${nextNum}`;
       }
 
-      await tx.businessSettings.update({
+      await tx.businessSettings.upsert({
         where: { id: 'default' },
-        data: { nextInvoiceNumber: nextNum + 1 },
+        update: { nextInvoiceNumber: nextNum + 1 },
+        create: {
+          id: 'default',
+          companyName: 'ASHIRWAD TECHNOLOGIES',
+          invoicePrefix: prefix,
+          nextInvoiceNumber: nextNum + 1,
+        },
       });
 
       // B. Create the new live Tax Invoice
