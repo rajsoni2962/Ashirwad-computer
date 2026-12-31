@@ -25,7 +25,13 @@ import CustomerSearchSelect from '@/components/common/CustomerSearchSelect';
 import ProductSearchSelect from '@/components/common/ProductSearchSelect';
 import InvoiceTypeSelect from '@/components/common/InvoiceTypeSelect';
 import UnitSearchSelect from '@/components/common/UnitSearchSelect';
+import HsnSearchInput from '@/components/common/HsnSearchInput';
 import QuickCreateProductModal from '@/components/inventory/QuickCreateProductModal';
+import {
+  HsnMappingEntry,
+  parseHsnMappings,
+  findHsnMappingForCategory,
+} from '@/lib/hsn';
 import {
   parseCustomUnits,
   getRememberedProductUnit,
@@ -43,6 +49,7 @@ export default function EditSalesInvoicePage() {
   const [products, setProducts] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
   const [customUnits, setCustomUnits] = useState<string[]>([]);
+  const [hsnMappings, setHsnMappings] = useState<HsnMappingEntry[]>(() => parseHsnMappings(null));
   const [originalInvoice, setOriginalInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -110,6 +117,7 @@ export default function EditSalesInvoicePage() {
         if (setRes.success && setRes.data) {
           setSettings(setRes.data);
           setCustomUnits(parseCustomUnits(setRes.data.customUnits));
+          setHsnMappings(parseHsnMappings(setRes.data.customHsnMappings));
         }
 
         if (invRes.success && invRes.data) {
@@ -181,6 +189,7 @@ export default function EditSalesInvoicePage() {
               serialNumber: it.serialNumber || '',
               description: it.description || prod.name || '',
               hsn: it.hsn || (isService ? '9987' : '8471'),
+              hsnManuallyEdited: Boolean(it.hsn && String(it.hsn).trim()),
               quantity: qtyVal,
               unit: it.unit || 'Pcs',
               rate: rateVal,
@@ -258,7 +267,17 @@ export default function EditSalesInvoicePage() {
     item.productName = prod.name;
     item.isService = isService;
     item.description = prod.name;
-    item.hsn = prod.hsn || (isService ? '9987' : '8471');
+    const existingProdHsn = String(prod.hsn || '').trim();
+    const catHsnMatch = findHsnMappingForCategory(prod.category, hsnMappings);
+    if (!item.hsnManuallyEdited) {
+      if (existingProdHsn && existingProdHsn !== '8471') {
+        item.hsn = existingProdHsn;
+      } else if (catHsnMatch?.codes[0]) {
+        item.hsn = catHsnMatch.codes[0];
+      } else {
+        item.hsn = existingProdHsn || (isService ? '9987' : '8471');
+      }
+    }
     const rememberedUnit = getRememberedProductUnit(prod.id);
     item.unit = rememberedUnit || prod.unit || (isService ? 'Service' : item.unit || 'Pcs');
     const prodWarranty = String(prod.warranty || '').trim();
@@ -956,9 +975,9 @@ export default function EditSalesInvoicePage() {
                     )}
                   </div>
 
-                  {/* Description & Serial Number */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
+                  {/* Description, HSN & Serial Number */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-5">
                       <label className="block text-xs font-medium text-slate-600 mb-1">
                         Specifications / Print Details
                       </label>
@@ -971,7 +990,27 @@ export default function EditSalesInvoicePage() {
                       />
                     </div>
 
-                    <div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        HSN / SAC Code
+                      </label>
+                      <HsnSearchInput
+                        value={item.hsn || ''}
+                        category={item.product?.category || null}
+                        mappings={hsnMappings}
+                        onChange={(code, isManual) => {
+                          const updated = [...items];
+                          updated[index] = {
+                            ...updated[index],
+                            hsn: code,
+                            ...(isManual ? { hsnManuallyEdited: true } : {}),
+                          };
+                          setItems(updated);
+                        }}
+                      />
+                    </div>
+
+                    <div className="sm:col-span-4">
                       <label className="block text-xs font-medium text-slate-600 mb-1">
                         {item.isInvoiceOnly ? 'Tracking' : item.isService ? 'Unit Type' : 'Serial Number'}
                       </label>

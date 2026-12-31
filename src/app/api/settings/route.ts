@@ -76,6 +76,7 @@ export async function PUT(request: Request) {
         signatureUrl: body.signatureUrl,
         invoiceDesign: body.invoiceDesign !== undefined ? (typeof body.invoiceDesign === 'object' ? JSON.stringify(body.invoiceDesign) : body.invoiceDesign) : undefined,
         customUnits: body.customUnits !== undefined ? (Array.isArray(body.customUnits) ? JSON.stringify(body.customUnits) : body.customUnits) : undefined,
+        customHsnMappings: body.customHsnMappings !== undefined ? (Array.isArray(body.customHsnMappings) ? JSON.stringify(body.customHsnMappings) : body.customHsnMappings) : undefined,
       },
       create: {
         id: 'default',

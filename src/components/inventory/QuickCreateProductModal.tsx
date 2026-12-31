@@ -11,6 +11,14 @@ import {
   Hash,
 } from 'lucide-react';
 import { isComputerSystemCategory } from '@/lib/product-validation';
+import HsnSearchInput from '@/components/common/HsnSearchInput';
+import {
+  HsnMappingEntry,
+  PRODUCT_PHYSICAL_CATEGORIES,
+  parseHsnMappings,
+  findHsnMappingForCategory,
+  isGenericOrKnownHsn,
+} from '@/lib/hsn';
 
 interface QuickCreateProductModalProps {
   isOpen: boolean;
@@ -35,7 +43,9 @@ export default function QuickCreateProductModal({
   const [generation, setGeneration] = useState('');
   const [ram, setRam] = useState('');
   const [storage, setStorage] = useState('');
-  const [hsn, setHsn] = useState('8471');
+  const [hsn, setHsn] = useState('84713010');
+  const [hsnManuallyEdited, setHsnManuallyEdited] = useState(false);
+  const [hsnMappings, setHsnMappings] = useState<HsnMappingEntry[]>(() => parseHsnMappings(null));
   const [gstPercent, setGstPercent] = useState('18');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
@@ -51,6 +61,15 @@ export default function QuickCreateProductModal({
 
   useEffect(() => {
     if (isOpen) {
+      fetch('/api/settings/hsn')
+        .then((r) => r.json())
+        .then((res) => {
+          if (res.success && res.data?.mappings) {
+            setHsnMappings(parseHsnMappings(res.data.mappings));
+          }
+        })
+        .catch(() => {});
+
       setName(initialName || '');
       const lower = (initialName || '').toLowerCase();
       if (lower.includes('dell')) setBrand('Dell');
@@ -61,6 +80,8 @@ export default function QuickCreateProductModal({
       else if (lower.includes('acer')) setBrand('Acer');
       else setBrand('');
 
+      setHsnManuallyEdited(false);
+
       if (lower.includes('service') || lower.includes('repair') || lower.includes('cleaning')) {
         setProductType('SERVICE');
         setCategory('Repair Service');
@@ -69,7 +90,8 @@ export default function QuickCreateProductModal({
       } else {
         setProductType('PHYSICAL');
         setCategory('Laptop');
-        setHsn('8471');
+        const suggested = findHsnMappingForCategory('Laptop', hsnMappings);
+        setHsn(suggested?.codes[0] || '84713010');
         setInitialStock('1');
       }
 
@@ -82,7 +104,23 @@ export default function QuickCreateProductModal({
 
   if (!isOpen) return null;
 
-  const isComputer = isComputerSystemCategory(category) || category === 'Laptop' || category === 'Desktop';
+  const isComputer =
+    isComputerSystemCategory(category) ||
+    category === 'Laptop' ||
+    category === 'Desktop' ||
+    category === 'Desktop / PC' ||
+    category === 'Custom PC';
+
+  const handleCategoryChange = (newCategory: string) => {
+    setCategory(newCategory);
+    if (!hsnManuallyEdited || isGenericOrKnownHsn(hsn, hsnMappings)) {
+      const match = findHsnMappingForCategory(newCategory, hsnMappings);
+      if (match?.codes[0]) {
+        setHsn(match.codes[0]);
+        setHsnManuallyEdited(false);
+      }
+    }
+  };
 
   const handleAddSerial = () => {
     const trimmed = serialInput.trim();
@@ -224,8 +262,12 @@ export default function QuickCreateProductModal({
                 type="button"
                 onClick={() => {
                   setProductType('PHYSICAL');
-                  if (category === 'Repair Service') setCategory('Laptop');
-                  setHsn('8471');
+                  const nextCat = category === 'Repair Service' ? 'Laptop' : category;
+                  if (category === 'Repair Service') setCategory(nextCat);
+                  if (!hsnManuallyEdited) {
+                    const match = findHsnMappingForCategory(nextCat, hsnMappings);
+                    setHsn(match?.codes[0] || '84713010');
+                  }
                   setInitialStock('1');
                 }}
                 className={`py-2 px-3 rounded-xl border text-left font-semibold transition flex items-center justify-between ${productType === 'PHYSICAL'
@@ -247,7 +289,9 @@ export default function QuickCreateProductModal({
                 onClick={() => {
                   setProductType('SERVICE');
                   setCategory('Repair Service');
-                  setHsn('9987');
+                  if (!hsnManuallyEdited) {
+                    setHsn('9987');
+                  }
                   setInitialStock('0');
                 }}
                 className={`py-2 px-3 rounded-xl border text-left font-semibold transition flex items-center justify-between ${productType === 'SERVICE'
@@ -287,7 +331,7 @@ export default function QuickCreateProductModal({
               <label className="block text-slate-600 font-medium mb-1">Category</label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => handleCategoryChange(e.target.value)}
                 className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-slate-900"
               >
                 {productType === 'SERVICE' ? (
@@ -299,18 +343,11 @@ export default function QuickCreateProductModal({
                     <option value="Other Service">Other Service</option>
                   </>
                 ) : (
-                  <>
-                    <option value="Laptop">Laptop</option>
-                    <option value="Desktop">Desktop</option>
-                    <option value="Custom PC">Custom PC</option>
-                    <option value="Accessories">Accessories</option>
-                    <option value="SSD">SSD</option>
-                    <option value="RAM">RAM</option>
-                    <option value="Motherboard">Motherboard</option>
-                    <option value="Monitor">Monitor</option>
-                    <option value="Printer">Printer</option>
-                    <option value="Other">Other</option>
-                  </>
+                  PRODUCT_PHYSICAL_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))
                 )}
               </select>
             </div>
@@ -436,11 +473,14 @@ export default function QuickCreateProductModal({
 
             <div>
               <label className="block text-slate-600 font-medium mb-1">HSN Code</label>
-              <input
-                type="text"
+              <HsnSearchInput
                 value={hsn}
-                onChange={(e) => setHsn(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-slate-800 focus:outline-none focus:border-slate-900"
+                category={category}
+                mappings={hsnMappings}
+                onChange={(code, isManual) => {
+                  setHsn(code);
+                  if (isManual) setHsnManuallyEdited(true);
+                }}
               />
             </div>
           </div>

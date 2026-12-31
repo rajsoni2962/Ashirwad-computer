@@ -14,8 +14,15 @@ import {
   Plus,
   X,
   Ruler,
+  Hash,
+  RotateCcw,
 } from 'lucide-react';
 import { DEFAULT_INVOICE_UNITS, parseCustomUnits } from '@/lib/units';
+import {
+  HsnMappingEntry,
+  parseHsnMappings,
+  parseHsnCodeList,
+} from '@/lib/hsn';
 
 export default function BusinessProfilePage() {
   const [formData, setFormData] = useState({
@@ -37,6 +44,11 @@ export default function BusinessProfilePage() {
   const [customUnits, setCustomUnits] = useState<string[]>([]);
   const [newUnitInput, setNewUnitInput] = useState('');
   const [unitSaving, setUnitSaving] = useState(false);
+  const [hsnMappings, setHsnMappings] = useState<HsnMappingEntry[]>(() => parseHsnMappings(null));
+  const [hsnDrafts, setHsnDrafts] = useState<Record<string, string>>({});
+  const [newHsnCategory, setNewHsnCategory] = useState('');
+  const [newHsnCodes, setNewHsnCodes] = useState('');
+  const [hsnSaving, setHsnSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
@@ -52,6 +64,7 @@ export default function BusinessProfilePage() {
           setFormData((prev) => ({ ...prev, ...data.data, gstin: hasGstin ? rawGstin : '' }));
           setIsGstRegistered(hasGstin);
           setCustomUnits(parseCustomUnits(data.data.customUnits));
+          setHsnMappings(parseHsnMappings(data.data.customHsnMappings));
         }
       })
       .catch(console.error)
@@ -69,6 +82,14 @@ export default function BusinessProfilePage() {
         ...formData,
         gstin: isGstRegistered ? (formData.gstin?.trim() || '') : '',
         customUnits: JSON.stringify(customUnits),
+        customHsnMappings: JSON.stringify(
+          hsnMappings
+            .map((m) => ({
+              category: m.category,
+              codes: parseHsnCodeList(hsnDrafts[m.category] ?? m.codes),
+            }))
+            .filter((m) => m.codes.length > 0)
+        ),
       };
       const res = await fetch('/api/settings', {
         method: 'PUT',
@@ -132,6 +153,70 @@ export default function BusinessProfilePage() {
       setErrorMsg(err.message || 'Network error');
     } finally {
       setUnitSaving(false);
+    }
+  };
+
+  const handleSaveHsnMappings = async (updatedList: HsnMappingEntry[], notice = 'HSN mappings saved.') => {
+    setHsnSaving(true);
+    setErrorMsg('');
+    try {
+      const cleanedPayload = updatedList
+        .map((m) => ({
+          category: m.category,
+          codes: parseHsnCodeList(hsnDrafts[m.category] ?? m.codes),
+        }))
+        .filter((m) => m.codes.length > 0);
+      const res = await fetch('/api/settings/hsn', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mappings: cleanedPayload,
+        }),
+      });
+      const json = await res.json();
+      if (json.success && json.data?.mappings) {
+        setHsnMappings(json.data.mappings);
+        setHsnDrafts({});
+        setSuccessMsg(notice);
+      } else {
+        setErrorMsg(json.error || 'Failed to save HSN mappings');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Network error');
+    } finally {
+      setHsnSaving(false);
+    }
+  };
+
+  const handleAddHsnMapping = async () => {
+    const cat = newHsnCategory.trim();
+    const codes = parseHsnCodeList(newHsnCodes);
+    if (!cat || codes.length === 0) return;
+    const filtered = hsnMappings.filter((m) => m.category.toLowerCase() !== cat.toLowerCase());
+    const next = [...filtered, { category: cat, codes }];
+    await handleSaveHsnMappings(next, `Saved HSN mapping for "${cat}".`);
+    setNewHsnCategory('');
+    setNewHsnCodes('');
+  };
+
+  const handleResetHsnMappings = async () => {
+    if (!confirm('Reset all HSN code suggestions back to default mappings?')) return;
+    setHsnSaving(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/settings/hsn', { method: 'DELETE' });
+      const json = await res.json();
+      if (json.success && json.data?.mappings) {
+        setHsnMappings(json.data.mappings);
+        setHsnDrafts({});
+        setSuccessMsg('HSN mappings reset to defaults.');
+      } else {
+        setErrorMsg(json.error || 'Failed to reset HSN mappings');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Network error');
+    } finally {
+      setHsnSaving(false);
     }
   };
 
@@ -439,6 +524,109 @@ export default function BusinessProfilePage() {
                   <span>Add Unit</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* Default HSN Code Mappings */}
+          <div className="space-y-4">
+            <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Hash className="w-4 h-4 text-slate-600" />
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">Default HSN Code Suggestions</h2>
+                  <p className="text-xs text-slate-400">
+                    Editable category-to-HSN suggestions for products and invoices. Does not alter GST rates.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={hsnSaving}
+                  onClick={handleResetHsnMappings}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset Defaults</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={hsnSaving}
+                  onClick={() => handleSaveHsnMappings(hsnMappings)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition disabled:opacity-50"
+                >
+                  <Save className="w-3 h-3" />
+                  <span>{hsnSaving ? 'Saving...' : 'Save HSN Table'}</span>
+                </button>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+              These mappings are default suggestions only and not a substitute for verifying the legally applicable HSN classification. Separate multiple options with <code className="font-mono">/</code> (e.g. <code className="font-mono">854442 / 854449</code>).
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+              {hsnMappings.map((entry, idx) => (
+                <div
+                  key={entry.category}
+                  className="flex items-center justify-between gap-2 p-2 bg-slate-50 border border-slate-200/80 rounded-xl"
+                >
+                  <span className="text-xs font-medium text-slate-800 truncate pl-1">
+                    {entry.category}
+                  </span>
+                  <input
+                    type="text"
+                    value={hsnDrafts[entry.category] ?? entry.codes.join(' / ')}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHsnDrafts((prev) => ({ ...prev, [entry.category]: val }));
+                    }}
+                    onBlur={() => {
+                      const draft = hsnDrafts[entry.category];
+                      if (draft !== undefined) {
+                        const parsed = parseHsnCodeList(draft);
+                        if (parsed.length > 0) {
+                          setHsnMappings((prev) =>
+                            prev.map((m, i) => (i === idx ? { ...m, codes: parsed } : m))
+                          );
+                        }
+                        setHsnDrafts((prev) => {
+                          const next = { ...prev };
+                          delete next[entry.category];
+                          return next;
+                        });
+                      }
+                    }}
+                    className="w-36 px-2.5 py-1 text-xs font-mono bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                type="text"
+                value={newHsnCategory}
+                onChange={(e) => setNewHsnCategory(e.target.value)}
+                placeholder="Category (e.g. CCTV Camera)"
+                className="w-48 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-900 focus:bg-white"
+              />
+              <input
+                type="text"
+                value={newHsnCodes}
+                onChange={(e) => setNewHsnCodes(e.target.value)}
+                placeholder="HSN code(s) e.g. 85258900"
+                className="w-44 px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-900 focus:bg-white"
+              />
+              <button
+                type="button"
+                disabled={hsnSaving || !newHsnCategory.trim() || !newHsnCodes.trim()}
+                onClick={handleAddHsnMapping}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Mapping</span>
+              </button>
             </div>
           </div>
 

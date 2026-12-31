@@ -37,6 +37,7 @@ model BusinessSettings {
   visionModel         String   @default("gemini-2.5-flash")
   invoiceDesign       String?
   customUnits         String?
+  customHsnMappings   String?
   updatedAt           DateTime @updatedAt
 }
 

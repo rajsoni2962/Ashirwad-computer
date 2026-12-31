@@ -15,6 +15,14 @@ import {
   X
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
+import HsnSearchInput from '@/components/common/HsnSearchInput';
+import {
+  HsnMappingEntry,
+  PRODUCT_PHYSICAL_CATEGORIES,
+  parseHsnMappings,
+  findHsnMappingForCategory,
+  isGenericOrKnownHsn,
+} from '@/lib/hsn';
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -26,6 +34,8 @@ export default function ProductsPage() {
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false);
   const [editProduct, setEditProduct] = useState<any>(null);
+  const [hsnManuallyEdited, setHsnManuallyEdited] = useState(false);
+  const [hsnMappings, setHsnMappings] = useState<HsnMappingEntry[]>(() => parseHsnMappings(null));
 
   // Form
   const [formData, setFormData] = useState<any>({
@@ -71,6 +81,17 @@ export default function ProductsPage() {
   useEffect(() => {
     fetchProducts();
   }, [search, categoryFilter, brandFilter]);
+
+  useEffect(() => {
+    fetch('/api/settings/hsn')
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success && res.data?.mappings) {
+          setHsnMappings(parseHsnMappings(res.data.mappings));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +156,8 @@ export default function ProductsPage() {
     setEditProduct(p);
     const isService = p.productType === 'SERVICE' || p.category?.toLowerCase() === 'service';
     const isAcc = p.category === 'Accessories';
+    // Never overwrite an existing saved HSN when editing a product
+    setHsnManuallyEdited(Boolean(p.hsn && String(p.hsn).trim()));
     setFormData({
       name: p.name,
       productType: isService ? 'SERVICE' : (p.productType || 'PHYSICAL'),
@@ -164,16 +187,8 @@ export default function ProductsPage() {
 
   const categories = [
     'All',
-    'Laptop',
-    'Desktop',
-    'SSD',
-    'RAM',
-    'Accessories',
+    ...PRODUCT_PHYSICAL_CATEGORIES,
     'Repair Service',
-    'Custom PC',
-    'GPU',
-    'Motherboard',
-    'Other',
   ];
 
   return (
@@ -193,11 +208,14 @@ export default function ProductsPage() {
         <button
           onClick={() => {
             setEditProduct(null);
+            setHsnManuallyEdited(false);
+            const laptopSuggestion = findHsnMappingForCategory('Laptop', hsnMappings);
             setFormData({
               name: '',
+              productType: 'PHYSICAL',
               brand: '',
               model: '',
-              category: 'Accessories',
+              category: 'Laptop',
               cpu: '',
               generation: '',
               ram: '',
@@ -207,7 +225,7 @@ export default function ProductsPage() {
               gpu: '',
               displaySize: '',
               condition: 'Brand New',
-              hsn: '8471',
+              hsn: laptopSuggestion?.codes[0] || '84713010',
               gstPercent: 18,
               purchasePrice: 0,
               sellingPrice: 0,
@@ -466,27 +484,41 @@ export default function ProductsPage() {
                     value={formData.category}
                     onChange={(e) => {
                       const newCat = e.target.value;
-                      const isComputer = newCat === 'Laptop' || newCat === 'Desktop' || newCat === 'Custom PC';
+                      const isComputer =
+                        newCat === 'Laptop' ||
+                        newCat === 'Desktop' ||
+                        newCat === 'Desktop / PC' ||
+                        newCat === 'Custom PC';
                       const isAcc = newCat === 'Accessories';
-                      setFormData((prev: any) => ({
-                        ...prev,
-                        category: newCat,
-                        ...(isAcc || !isComputer
-                          ? {
-                            cpu: '',
-                            generation: '',
-                            ram: '',
-                            ramType: '',
-                            storage: '',
-                            storageType: '',
-                            gpu: '',
-                            displaySize: '',
-                          }
-                          : {}),
-                        ...(isAcc && (!prev.condition || prev.condition === 'Refurbished Grade A')
-                          ? { condition: 'Brand New' }
-                          : {}),
-                      }));
+                      setFormData((prev: any) => {
+                        const shouldAutoSuggestHsn =
+                          !hsnManuallyEdited || isGenericOrKnownHsn(prev.hsn, hsnMappings);
+                        const match = shouldAutoSuggestHsn
+                          ? findHsnMappingForCategory(newCat, hsnMappings)
+                          : null;
+                        return {
+                          ...prev,
+                          category: newCat,
+                          ...(match?.codes[0] && !hsnManuallyEdited
+                            ? { hsn: match.codes[0] }
+                            : {}),
+                          ...(isAcc || !isComputer
+                            ? {
+                              cpu: '',
+                              generation: '',
+                              ram: '',
+                              ramType: '',
+                              storage: '',
+                              storageType: '',
+                              gpu: '',
+                              displaySize: '',
+                            }
+                            : {}),
+                          ...(isAcc && (!prev.condition || prev.condition === 'Refurbished Grade A')
+                            ? { condition: 'Brand New' }
+                            : {}),
+                        };
+                      });
                     }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   >
@@ -499,17 +531,11 @@ export default function ProductsPage() {
                         <option value="Other Service">Other Service</option>
                       </>
                     ) : (
-                      <>
-                        <option value="Accessories">Accessories</option>
-                        <option value="Laptop">Laptop</option>
-                        <option value="Desktop">Desktop</option>
-                        <option value="SSD">SSD</option>
-                        <option value="RAM">RAM</option>
-                        <option value="Custom PC">Custom PC</option>
-                        <option value="Motherboard">Motherboard</option>
-                        <option value="GPU">GPU</option>
-                        <option value="Other">Other</option>
-                      </>
+                      PRODUCT_PHYSICAL_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))
                     )}
                   </select>
                 </div>
@@ -563,7 +589,7 @@ export default function ProductsPage() {
               </div>
 
               {/* Hardware Specs - Only for Computers */}
-              {formData.productType !== 'SERVICE' && (formData.category === 'Laptop' || formData.category === 'Desktop' || formData.category === 'Custom PC') && (
+              {formData.productType !== 'SERVICE' && (formData.category === 'Laptop' || formData.category === 'Desktop' || formData.category === 'Desktop / PC' || formData.category === 'Custom PC') && (
                 <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200/80 space-y-2.5">
                   <span className="text-slate-700 font-semibold block text-[11px] uppercase tracking-wider">
                     {formData.category} Hardware Specifications
@@ -612,6 +638,48 @@ export default function ProductsPage() {
                   </div>
                 </div>
               )}
+
+              {/* HSN Code, GST Rate & Warranty */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-slate-600 font-medium mb-1">HSN / SAC Code</label>
+                  <HsnSearchInput
+                    value={formData.hsn || ''}
+                    category={formData.category}
+                    mappings={hsnMappings}
+                    onChange={(code, isManual) => {
+                      setFormData((prev: any) => ({ ...prev, hsn: code }));
+                      if (isManual) setHsnManuallyEdited(true);
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-600 font-medium mb-1">GST Rate (%)</label>
+                  <select
+                    value={formData.gstPercent}
+                    onChange={(e) => setFormData({ ...formData, gstPercent: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-mono tabular-nums focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  >
+                    <option value={0}>0%</option>
+                    <option value={5}>5%</option>
+                    <option value={12}>12%</option>
+                    <option value={18}>18%</option>
+                    <option value={28}>28%</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-600 font-medium mb-1">Default Warranty</label>
+                  <input
+                    type="text"
+                    value={formData.warranty || ''}
+                    onChange={(e) => setFormData({ ...formData, warranty: e.target.value })}
+                    placeholder="e.g. 6 Months, 1 Year"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+              </div>
 
               {/* Pricing & Stock */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

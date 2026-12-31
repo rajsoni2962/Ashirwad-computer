@@ -36,7 +36,13 @@ import CustomerSearchSelect from '@/components/common/CustomerSearchSelect';
 import ProductSearchSelect from '@/components/common/ProductSearchSelect';
 import InvoiceTypeSelect from '@/components/common/InvoiceTypeSelect';
 import UnitSearchSelect from '@/components/common/UnitSearchSelect';
+import HsnSearchInput from '@/components/common/HsnSearchInput';
 import QuickCreateProductModal from '@/components/inventory/QuickCreateProductModal';
+import {
+  HsnMappingEntry,
+  parseHsnMappings,
+  findHsnMappingForCategory,
+} from '@/lib/hsn';
 import {
   parseCustomUnits,
   getRememberedProductUnit,
@@ -61,6 +67,7 @@ export default function NewSalesInvoicePage() {
   const [products, setProducts] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
   const [customUnits, setCustomUnits] = useState<string[]>([]);
+  const [hsnMappings, setHsnMappings] = useState<HsnMappingEntry[]>(() => parseHsnMappings(null));
 
   // Document Type & Tax Configuration
   const [invoiceType, setInvoiceType] = useState('NON_GST');
@@ -317,6 +324,7 @@ export default function NewSalesInvoicePage() {
           setSettings(res.data);
           setTerms(res.data.terms);
           setCustomUnits(parseCustomUnits(res.data.customUnits));
+          setHsnMappings(parseHsnMappings(res.data.customHsnMappings));
         }
       });
   }, []);
@@ -353,7 +361,18 @@ export default function NewSalesInvoicePage() {
     item.productName = prod.name;
     item.isService = isService;
     item.description = prod.name;
-    item.hsn = prod.hsn || (isService ? '9987' : '8471');
+    const existingProdHsn = String(prod.hsn || '').trim();
+    const catHsnMatch = findHsnMappingForCategory(prod.category, hsnMappings);
+    // Preserve product's existing configured HSN; suggest by category only if blank or generic '8471'
+    if (!item.hsnManuallyEdited) {
+      if (existingProdHsn && existingProdHsn !== '8471') {
+        item.hsn = existingProdHsn;
+      } else if (catHsnMatch?.codes[0]) {
+        item.hsn = catHsnMatch.codes[0];
+      } else {
+        item.hsn = existingProdHsn || (isService ? '9987' : '8471');
+      }
+    }
     const rememberedUnit = getRememberedProductUnit(prod.id);
     item.unit = rememberedUnit || prod.unit || (isService ? 'Service' : item.unit || 'Pcs');
     const prodWarranty = String(prod.warranty || '').trim();
@@ -1261,18 +1280,39 @@ export default function NewSalesInvoicePage() {
                     </div>
                   </div>
 
-                  {/* Description Input */}
-                  <div>
-                    <label className="block text-slate-600 text-xs font-medium mb-1">
-                      Specifications / Print Details
-                    </label>
-                    <input
-                      type="text"
-                      value={it.description}
-                      onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                      placeholder="Specifications or item details"
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900"
-                    />
+                  {/* Description & Editable HSN Code */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                    <div className="sm:col-span-8">
+                      <label className="block text-slate-600 text-xs font-medium mb-1">
+                        Specifications / Print Details
+                      </label>
+                      <input
+                        type="text"
+                        value={it.description}
+                        onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                        placeholder="Specifications or item details"
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label className="block text-slate-600 text-xs font-medium mb-1">
+                        HSN / SAC Code
+                      </label>
+                      <HsnSearchInput
+                        value={it.hsn || ''}
+                        category={it.product?.category || null}
+                        mappings={hsnMappings}
+                        onChange={(code, isManual) => {
+                          const updated = [...items];
+                          updated[idx] = {
+                            ...updated[idx],
+                            hsn: code,
+                            ...(isManual ? { hsnManuallyEdited: true } : {}),
+                          };
+                          setItems(updated);
+                        }}
+                      />
+                    </div>
                   </div>
 
                   {/* Per-Item Manual Warranty Field & Show Toggle */}

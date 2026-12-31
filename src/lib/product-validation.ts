@@ -21,6 +21,7 @@ export type ComputerSpecKey = (typeof COMPUTER_SPEC_KEYS)[number];
 export const COMPUTER_SYSTEM_CATEGORIES = [
   'laptop',
   'desktop',
+  'desktop / pc',
   'custom pc',
   'all-in-one',
   'server',
@@ -136,8 +137,8 @@ export function validateAndSanitizeProduct(input: ProductInput): ValidationResul
     };
   }
 
-  // 3. Storage components (SSD)
-  if (category.toLowerCase() === 'ssd') {
+  // 3. Storage components (SSD / HDD / SSD)
+  if (category.toLowerCase() === 'ssd' || category.toLowerCase() === 'hdd / ssd') {
     sanitized.cpu = null;
     sanitized.generation = null;
     sanitized.ram = null;
