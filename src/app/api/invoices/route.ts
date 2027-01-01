@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth';
 import { isValidBusinessGstin } from '@/lib/invoicePdfGenerator';
 import { getInvoiceDesign } from '@/lib/invoice-design';
 import { sortInvoiceItems } from '@/lib/invoice-items';
+import { allocateYearInvoiceNumber } from '@/lib/invoice-numbering';
 
 export async function GET(request: Request) {
   try {
@@ -240,26 +241,13 @@ export async function POST(request: Request) {
     // 2. Perform atomic transaction with generous timeout and automatic P2034 write-conflict retry
     const createdInvoice = await db.$transaction(
       async (tx) => {
-        // Re-read settings inside transaction so retries always observe the latest counter
-        const txSettings = await tx.businessSettings.findUnique({ where: { id: 'default' } });
-        const prefix = txSettings?.invoicePrefix || settings?.invoicePrefix || 'AT/2026/';
-        let nextNum = txSettings?.nextInvoiceNumber || settings?.nextInvoiceNumber || 110;
-        let invoiceNumber = `${prefix}${nextNum}`;
-        while (await tx.invoice.findUnique({ where: { invoiceNumber } })) {
-          nextNum++;
-          invoiceNumber = `${prefix}${nextNum}`;
-        }
-
-        await tx.businessSettings.upsert({
-          where: { id: 'default' },
-          update: { nextInvoiceNumber: nextNum + 1 },
-          create: {
-            id: 'default',
-            companyName: businessSnapshot.companyName,
-            invoicePrefix: prefix,
-            nextInvoiceNumber: nextNum + 1,
-          },
-        });
+        // Allocate year-specific invoice number strictly based on the invoice date's calendar year
+        const { invoiceNumber } = await allocateYearInvoiceNumber(
+          tx,
+          settings,
+          date || invDate,
+          businessSnapshot.companyName
+        );
 
         // Create the Invoice record with frozen snapshots & on-demand PDF metadata
         const invoice = await tx.invoice.create({

@@ -34,6 +34,13 @@ import {
   Maximize2
 } from 'lucide-react';
 import { generateInvoicePdfFromElement, downloadPdfBlob } from '@/lib/invoicePdfGenerator';
+import {
+  YearlyInvoiceSeriesMap,
+  DEFAULT_2027_SERIES,
+  parseYearlyInvoiceSeries,
+  getSeriesForYear,
+  updateSeriesForYear,
+} from '@/lib/invoice-numbering';
 
 type StudioTab = 'theme' | 'layout' | 'typography' | 'columns' | 'bank' | 'signatory' | 'numbering';
 
@@ -43,16 +50,22 @@ export default function InvoiceDesignerPage() {
   const [profiles, setProfiles] = useState<any[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string>('default');
 
-  // Series numbers & terms
+  // Series numbers & terms (year-scoped numbering sequences)
+  const [selectedSeriesYear, setSelectedSeriesYear] = useState<number>(2027);
+  const [yearlySeries, setYearlySeries] = useState<YearlyInvoiceSeriesMap>(() =>
+    parseYearlyInvoiceSeries(null)
+  );
   const [seriesData, setSeriesData] = useState({
-    invoicePrefix: 'AT/2026/',
-    nextInvoiceNumber: 110,
+    invoicePrefix: DEFAULT_2027_SERIES.prefix,
+    nextInvoiceNumber: DEFAULT_2027_SERIES.nextNumber,
     purchasePrefix: 'PO/2026/',
     nextPurchaseNumber: 201,
     terms: '',
     footer: '',
     authorizedSignatory: 'Ashirwad Tech\nRaj Soni\nProprietor',
   });
+
+  const activeYearSeries = getSeriesForYear(yearlySeries, selectedSeriesYear);
 
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -73,9 +86,16 @@ export default function InvoiceDesignerPage() {
           setSettings(setRes.data);
           const loadedDesign = getInvoiceDesign(setRes.data.invoiceDesign);
           setDesign(loadedDesign);
+          const loadedYearly = parseYearlyInvoiceSeries(
+            setRes.data.yearlyInvoiceSeries,
+            setRes.data.invoicePrefix,
+            setRes.data.nextInvoiceNumber
+          );
+          setYearlySeries(loadedYearly);
+          const series2027 = getSeriesForYear(loadedYearly, 2027);
           setSeriesData({
-            invoicePrefix: setRes.data.invoicePrefix || 'AT/2026/',
-            nextInvoiceNumber: setRes.data.nextInvoiceNumber || 110,
+            invoicePrefix: series2027.prefix,
+            nextInvoiceNumber: series2027.nextNumber,
             purchasePrefix: setRes.data.purchasePrefix || 'PO/2026/',
             nextPurchaseNumber: setRes.data.nextPurchaseNumber || 201,
             terms: setRes.data.terms || '',
@@ -141,9 +161,13 @@ export default function InvoiceDesignerPage() {
     try {
       const designJson = JSON.stringify(design);
 
-      // 1. Save global settings
+      // 1. Save global settings (with isolated year-specific numbering series)
+      const series2027 = getSeriesForYear(yearlySeries, 2027);
       const globalPayload = {
         ...seriesData,
+        invoicePrefix: series2027.prefix,
+        nextInvoiceNumber: series2027.nextNumber,
+        yearlyInvoiceSeries: JSON.stringify(yearlySeries),
         invoiceDesign: designJson,
         terms: seriesData.terms || design.footerText,
         footer: seriesData.footer || design.footerText,
@@ -187,10 +211,10 @@ export default function InvoiceDesignerPage() {
     }
   };
 
-  // Sample Invoices for Live Preview
+  // Sample Invoices for Live Preview (reflects selected year's numbering series)
   const sampleLaptopInvoice = {
     id: 'sample-inv-1',
-    invoiceNumber: `${seriesData.invoicePrefix}108`,
+    invoiceNumber: `${activeYearSeries.prefix}${activeYearSeries.nextNumber}`,
     invoiceType: 'TAX_INVOICE',
     status: 'Finalized',
     paymentStatus: 'Paid',
@@ -257,7 +281,7 @@ export default function InvoiceDesignerPage() {
 
   const samplePartsInvoice = {
     id: 'sample-inv-2',
-    invoiceNumber: `${seriesData.invoicePrefix}109`,
+    invoiceNumber: `${activeYearSeries.prefix}${activeYearSeries.nextNumber + 1}`,
     invoiceType: 'TAX_INVOICE',
     status: 'Finalized',
     paymentStatus: 'Partial',
@@ -1168,32 +1192,119 @@ export default function InvoiceDesignerPage() {
                 {activeTab === 'numbering' && (
                   <div className="space-y-6">
                     <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-4">
-                      <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                        <Hash className="w-4 h-4 text-indigo-600" />
-                        Sales Invoice Auto-Numbering Series
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                          <Hash className="w-4 h-4 text-indigo-600" />
+                          <span>Year-Specific Invoice Numbering</span>
+                        </div>
+                        <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                          {[2026, 2027, 2028].map((yr) => (
+                            <button
+                              key={yr}
+                              type="button"
+                              onClick={() => setSelectedSeriesYear(yr)}
+                              className={`px-2.5 py-1 text-[11px] font-bold font-mono rounded-lg transition ${
+                                selectedSeriesYear === yr
+                                  ? 'bg-slate-900 text-white'
+                                  : 'text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              {yr}
+                            </button>
+                          ))}
+                        </div>
                       </div>
+
+                      <p className="text-[11px] text-slate-500 bg-white border border-slate-200/80 rounded-xl px-3 py-2 leading-relaxed">
+                        Prefix and sequence apply strictly to invoices whose <strong>Invoice Date</strong> falls in{' '}
+                        <span className="font-mono font-bold text-slate-800">{selectedSeriesYear}</span>. Changing{' '}
+                        {selectedSeriesYear} settings never modifies 2026, other years, or historical invoices.
+                      </p>
+
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Prefix</label>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {selectedSeriesYear} Invoice Prefix
+                          </label>
                           <input
                             type="text"
-                            value={seriesData.invoicePrefix}
-                            onChange={(e) => setSeriesData({ ...seriesData, invoicePrefix: e.target.value })}
+                            value={activeYearSeries.prefix}
+                            onChange={(e) =>
+                              setYearlySeries((prev) =>
+                                updateSeriesForYear(prev, selectedSeriesYear, {
+                                  prefix: e.target.value,
+                                })
+                              )
+                            }
                             className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Next Serial</label>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            Next {selectedSeriesYear} Sequence
+                          </label>
                           <input
                             type="number"
-                            value={seriesData.nextInvoiceNumber}
-                            onChange={(e) => setSeriesData({ ...seriesData, nextInvoiceNumber: parseInt(e.target.value) || 1 })}
-                            className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl"
+                            min={1}
+                            value={activeYearSeries.nextNumber}
+                            onChange={(e) =>
+                              setYearlySeries((prev) =>
+                                updateSeriesForYear(prev, selectedSeriesYear, {
+                                  nextNumber: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                })
+                              )
+                            }
+                            className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl tabular-nums"
                           />
                         </div>
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        Next Bill Generated: <span className="font-mono font-bold text-indigo-600">{seriesData.invoicePrefix}{seriesData.nextInvoiceNumber}</span>
+
+                      <div className="text-[11px] text-slate-600 flex items-center justify-between pt-1">
+                        <span>
+                          Next {selectedSeriesYear} Invoice:{' '}
+                          <span className="font-mono font-bold text-indigo-600 tabular-nums">
+                            {activeYearSeries.prefix}{activeYearSeries.nextNumber}
+                          </span>
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-400 tabular-nums">
+                          Then {activeYearSeries.prefix}{activeYearSeries.nextNumber + 1}, {activeYearSeries.prefix}{activeYearSeries.nextNumber + 2}
+                        </span>
+                      </div>
+
+                      {/* Overview of All Separate Year Sequences */}
+                      <div className="pt-3 border-t border-slate-200/80 space-y-1.5">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Configured Year Sequences (Isolated)
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {Object.keys(yearlySeries)
+                            .sort()
+                            .map((yrKey) => {
+                              const cfg = yearlySeries[yrKey];
+                              const isSelected = String(selectedSeriesYear) === yrKey;
+                              return (
+                                <button
+                                  key={yrKey}
+                                  type="button"
+                                  onClick={() => setSelectedSeriesYear(parseInt(yrKey, 10))}
+                                  className={`flex items-center justify-between px-3 py-2 rounded-xl border text-left transition ${
+                                    isSelected
+                                      ? 'bg-slate-900 text-white border-slate-900'
+                                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  <span className="text-[11px] font-bold font-mono">{yrKey}</span>
+                                  <span
+                                    className={`text-[11px] font-mono font-semibold tabular-nums ${
+                                      isSelected ? 'text-amber-300' : 'text-slate-600'
+                                    }`}
+                                  >
+                                    {cfg.prefix}{cfg.nextNumber}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                        </div>
                       </div>
                     </div>
 

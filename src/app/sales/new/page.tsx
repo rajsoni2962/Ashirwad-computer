@@ -67,6 +67,11 @@ import {
   ensureClientItemIds,
 } from '@/lib/invoice-items';
 import { getInvoiceDesign } from '@/lib/invoice-design';
+import {
+  YearlyInvoiceSeriesMap,
+  parseYearlyInvoiceSeries,
+  previewInvoiceNumberForDate,
+} from '@/lib/invoice-numbering';
 
 export default function NewSalesInvoicePage() {
   const router = useRouter();
@@ -77,6 +82,9 @@ export default function NewSalesInvoicePage() {
   const [settings, setSettings] = useState<any>(null);
   const [customUnits, setCustomUnits] = useState<string[]>([]);
   const [hsnMappings, setHsnMappings] = useState<HsnMappingEntry[]>(() => parseHsnMappings(null));
+  const [yearlySeries, setYearlySeries] = useState<YearlyInvoiceSeriesMap>(() =>
+    parseYearlyInvoiceSeries(null)
+  );
 
   // Document Type & Tax Configuration
   const [invoiceType, setInvoiceType] = useState('NON_GST');
@@ -348,6 +356,13 @@ export default function NewSalesInvoicePage() {
           setHsnMappings(parseHsnMappings(res.data.customHsnMappings));
           const loadedDesign = getInvoiceDesign(res.data.invoiceDesign);
           setShowHsn(loadedDesign.showHsnColumn);
+          setYearlySeries(
+            parseYearlyInvoiceSeries(
+              res.data.yearlyInvoiceSeries,
+              res.data.invoicePrefix,
+              res.data.nextInvoiceNumber
+            )
+          );
         }
       });
   }, []);
@@ -1535,6 +1550,20 @@ export default function NewSalesInvoicePage() {
                   />
                 </div>
               </div>
+
+              {(() => {
+                const nextPreview = previewInvoiceNumberForDate(yearlySeries, date);
+                return (
+                  <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-lg text-[11px]">
+                    <span className="text-slate-500 font-medium">
+                      {nextPreview.year} Series Number
+                    </span>
+                    <span className="font-mono font-bold text-slate-900 tabular-nums">
+                      {nextPreview.invoiceNumber}
+                    </span>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-slate-600 font-medium mb-1">Overall Discount (%)</label>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
+import { allocateYearInvoiceNumber } from '@/lib/invoice-numbering';
 
 export async function POST(
   req: NextRequest,
@@ -65,26 +66,13 @@ export async function POST(
 
     // 4. Atomic conversion transaction
     const taxInvoice = await db.$transaction(async (tx) => {
-      // A. Re-read settings inside transaction so P2034 retries always see fresh counter
-      const txSettings = await tx.businessSettings.findUnique({ where: { id: 'default' } });
-      const prefix = txSettings?.invoicePrefix || settings?.invoicePrefix || 'AT/2026/';
-      let nextNum = txSettings?.nextInvoiceNumber || settings?.nextInvoiceNumber || 110;
-      let invoiceNumber = `${prefix}${nextNum}`;
-      while (await tx.invoice.findUnique({ where: { invoiceNumber } })) {
-        nextNum++;
-        invoiceNumber = `${prefix}${nextNum}`;
-      }
-
-      await tx.businessSettings.upsert({
-        where: { id: 'default' },
-        update: { nextInvoiceNumber: nextNum + 1 },
-        create: {
-          id: 'default',
-          companyName: 'ASHIRWAD TECHNOLOGIES',
-          invoicePrefix: prefix,
-          nextInvoiceNumber: nextNum + 1,
-        },
-      });
+      // A. Allocate year-specific invoice number strictly for the conversion date's calendar year
+      const { invoiceNumber } = await allocateYearInvoiceNumber(
+        tx,
+        settings,
+        now,
+        'ASHIRWAD TECHNOLOGIES'
+      );
 
       // B. Create the new live Tax Invoice
       const newInvoice = await tx.invoice.create({

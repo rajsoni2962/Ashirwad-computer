@@ -38,6 +38,7 @@ model BusinessSettings {
   invoiceDesign       String?
   customUnits         String?
   customHsnMappings   String?
+  yearlyInvoiceSeries String?
   updatedAt           DateTime @updatedAt
 }
 
