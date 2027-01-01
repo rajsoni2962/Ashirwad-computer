@@ -53,6 +53,7 @@ import {
 } from '@/lib/invoicePdfGenerator';
 import { getInvoiceDesign, InvoiceDesignConfig, DEFAULT_INVOICE_DESIGN } from '@/lib/invoice-design';
 import { getInvoiceTotalUnitLabel } from '@/lib/units';
+import { sortInvoiceItems } from '@/lib/invoice-items';
 
 interface InvoicePrintViewProps {
   invoice: any;
@@ -908,7 +909,7 @@ export default function InvoicePrintView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#CAD5E2] text-xs">
-                {invoice.items?.map((item: any, idx: number) => (
+                {sortInvoiceItems(invoice.items).map((item: any, idx: number) => (
                   <tr
                     key={item.id || idx}
                     className="bg-white hover:bg-slate-50/50"

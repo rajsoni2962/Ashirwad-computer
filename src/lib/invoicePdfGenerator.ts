@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { numberToWords, formatDate, getInvoiceTypeTitle, getInvoiceNumberLabel } from './utils';
 import { getInvoiceDesign } from './invoice-design';
 import { getInvoiceTotalUnitLabel } from './units';
+import { sortInvoiceItems } from './invoice-items';
 
 // Refined Navy, Silver, White & Light-Grey Palette for Ashirwad Technologies
 export const PDF_COLORS = {
@@ -1128,7 +1129,7 @@ export async function generateInvoicePdf(
 
   let curRowY = tableY + headerH;
   let totalQty = 0;
-  const items = invoice?.items || [];
+  const items = sortInvoiceItems(invoice?.items || []);
 
   items.forEach((item: any, idx: number) => {
     let itemSnapshot: any = {};

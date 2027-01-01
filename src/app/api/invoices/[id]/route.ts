@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
+import { sortInvoiceItems } from '@/lib/invoice-items';
 
 export async function GET(
   request: Request,
@@ -36,7 +37,14 @@ export async function GET(
       });
     }
 
-    return NextResponse.json({ success: true, data: { ...invoice, convertedToInvoice } });
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...invoice,
+        items: sortInvoiceItems(invoice.items),
+        convertedToInvoice,
+      },
+    });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
@@ -360,7 +368,7 @@ export async function PUT(
         await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
 
         await tx.invoiceItem.createMany({
-          data: items.map((it: any) => {
+          data: items.map((it: any, idx: number) => {
             const isInvoiceOnly = Boolean(it.isInvoiceOnly || !it.productId);
             const prod = it.productId ? productMap.get(it.productId) : null;
             const prodName = prod?.name || it.productName || it.description || 'Item';
@@ -404,7 +412,9 @@ export async function PUT(
               taxableAmount: taxable,
               gstAmount: gst,
               total: itemTotal,
+              sortOrder: idx,
               itemSnapshot: JSON.stringify({
+                sortOrder: idx,
                 productId: it.productId || null,
                 isInvoiceOnly,
                 productName: prodName,
@@ -678,7 +688,13 @@ export async function PUT(
       timeout: 30000,
     });
 
-    return NextResponse.json({ success: true, data: editedInvoice });
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...editedInvoice,
+        items: sortInvoiceItems(editedInvoice.items),
+      },
+    });
   } catch (error: any) {
     console.error('Invoice Edit Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

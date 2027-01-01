@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
 import { isValidBusinessGstin } from '@/lib/invoicePdfGenerator';
+import { sortInvoiceItems } from '@/lib/invoice-items';
 
 export async function GET(request: Request) {
   try {
@@ -42,7 +43,12 @@ export async function GET(request: Request) {
       },
     });
 
-    return NextResponse.json({ success: true, data: invoices });
+    const orderedInvoices = invoices.map((inv) => ({
+      ...inv,
+      items: sortInvoiceItems(inv.items),
+    }));
+
+    return NextResponse.json({ success: true, data: orderedInvoices });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
@@ -155,7 +161,7 @@ export async function POST(request: Request) {
     }
 
     // Pre-calculate items data for create payload in memory
-    const itemsCreateData = items.map((it: any) => {
+    const itemsCreateData = items.map((it: any, idx: number) => {
       const isInvoiceOnly = Boolean(it.isInvoiceOnly || !it.productId);
       const prod = it.productId ? productMap.get(it.productId) : null;
       const prodName = prod?.name || it.productName || it.description || 'Item';
@@ -198,7 +204,9 @@ export async function POST(request: Request) {
         taxableAmount: taxable,
         gstAmount: gst,
         total: itemTotal,
+        sortOrder: idx,
         itemSnapshot: JSON.stringify({
+          sortOrder: idx,
           productId: it.productId || null,
           isInvoiceOnly,
           productName: prodName,
@@ -280,6 +288,11 @@ export async function POST(request: Request) {
             businessSnapshot: JSON.stringify(businessSnapshot),
             items: {
               create: itemsCreateData,
+            },
+          },
+          include: {
+            items: {
+              include: { product: true },
             },
           },
         });
@@ -391,7 +404,13 @@ export async function POST(request: Request) {
       }
     );
 
-    return NextResponse.json({ success: true, data: createdInvoice });
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...createdInvoice,
+        items: sortInvoiceItems(createdInvoice.items),
+      },
+    });
   } catch (error: any) {
     console.error('Invoice Creation Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

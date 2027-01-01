@@ -5,6 +5,7 @@
  */
 
 export interface InvoiceDraftItem {
+  clientId?: string;
   productId: string;
   product?: any;
   isService?: boolean;

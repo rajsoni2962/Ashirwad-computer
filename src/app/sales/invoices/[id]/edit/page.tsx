@@ -38,6 +38,15 @@ import {
   rememberProductUnit,
   getLastUsedCustomUnit,
 } from '@/lib/units';
+import {
+  SortableInvoiceItemsContainer,
+  SortableInvoiceItemCard,
+} from '@/components/invoice/SortableInvoiceItemCard';
+import {
+  createClientItemId,
+  ensureClientItemIds,
+  sortInvoiceItems,
+} from '@/lib/invoice-items';
 
 export default function EditSalesInvoicePage() {
   const router = useRouter();
@@ -135,8 +144,9 @@ export default function EditSalesInvoicePage() {
           setInvoiceType(inv.invoiceType || 'TAX_INVOICE');
           setTaxConfiguration(inv.taxConfiguration || 'CGST_SGST');
 
-          // Map items
-          const mappedItems = (inv.items || []).map((it: any) => {
+          // Map items (preserving saved user order & stable client IDs)
+          const mappedItems = ensureClientItemIds(
+            sortInvoiceItems(inv.items || []).map((it: any) => {
             const isInvoiceOnly = Boolean(it.isInvoiceOnly || !it.productId);
             const prod = it.product || {};
             const isService = !isInvoiceOnly && (prod.productType === 'SERVICE' || prod.category?.toLowerCase() === 'service');
@@ -204,13 +214,15 @@ export default function EditSalesInvoicePage() {
               showWarranty: savedShowWarranty,
               availableSerials: available,
             };
-          });
+            })
+          );
 
           setItems(
             mappedItems.length > 0
               ? mappedItems
               : [
                   {
+                    clientId: createClientItemId(),
                     productId: '',
                     product: null,
                     isInvoiceOnly: false,
@@ -227,6 +239,10 @@ export default function EditSalesInvoicePage() {
                     taxableAmount: 0,
                     gstAmount: 0,
                     total: 0,
+                    isManualTotal: false,
+                    warranty: '',
+                    warrantyLabel: 'Warranty',
+                    showWarranty: false,
                     availableSerials: [],
                   },
                 ]
@@ -403,6 +419,7 @@ export default function EditSalesInvoicePage() {
     setItems([
       ...items,
       {
+        clientId: createClientItemId(),
         productId: '',
         product: null,
         isInvoiceOnly: false,
@@ -418,6 +435,10 @@ export default function EditSalesInvoicePage() {
         taxableAmount: 0,
         gstAmount: 0,
         total: 0,
+        isManualTotal: false,
+        warranty: '',
+        warrantyLabel: 'Warranty',
+        showWarranty: false,
         availableSerials: [],
       },
     ]);
@@ -429,6 +450,7 @@ export default function EditSalesInvoicePage() {
     setItems([
       ...items,
       {
+        clientId: createClientItemId(),
         productId: '',
         product: null,
         isInvoiceOnly: true,
@@ -445,6 +467,10 @@ export default function EditSalesInvoicePage() {
         taxableAmount: 0,
         gstAmount: 0,
         total: 0,
+        isManualTotal: false,
+        warranty: '',
+        warrantyLabel: 'Warranty',
+        showWarranty: false,
         availableSerials: [],
       },
     ]);
@@ -535,6 +561,7 @@ export default function EditSalesInvoicePage() {
       setItems((prev) => [
         ...prev,
         {
+          clientId: createClientItemId(),
           productId: newProd.id,
           product: newProd,
           isInvoiceOnly: false,
@@ -551,6 +578,10 @@ export default function EditSalesInvoicePage() {
           taxableAmount: taxable,
           gstAmount: gstAmt,
           total: round2(baseAmount),
+          isManualTotal: false,
+          warranty: '',
+          warrantyLabel: 'Warranty',
+          showWarranty: false,
           availableSerials: newProd.serialNumbers || [],
         },
       ]);
@@ -886,40 +917,21 @@ export default function EditSalesInvoicePage() {
               </div>
             </div>
 
-            <div className="space-y-3">
-              {items.map((item, index) => (
-                <div
-                  key={index}
-                  className={`p-3.5 rounded-xl border transition space-y-3 ${
-                    item.isInvoiceOnly
-                      ? 'border-slate-300 bg-slate-50/50'
-                      : 'border-slate-200 bg-white'
-                  }`}
+            <SortableInvoiceItemsContainer
+              items={items}
+              onReorder={setItems}
+              renderItem={(item, index, dragState) => (
+                <SortableInvoiceItemCard
+                  key={item.clientId}
+                  id={item.clientId}
+                  index={index}
+                  totalCount={items.length}
+                  isInvoiceOnly={Boolean(item.isInvoiceOnly)}
+                  isInventoryLinked={Boolean(item.productId)}
+                  onRemove={() => removeItem(index)}
+                  activeIndex={dragState.activeIndex}
+                  overId={dragState.overId}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-500 tabular-nums">#{index + 1}</span>
-                      {item.isInvoiceOnly ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                          Invoice Only
-                        </span>
-                      ) : item.productId ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                          Inventory Linked
-                        </span>
-                      ) : null}
-                    </div>
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeItem(index)}
-                        className="text-slate-400 hover:text-rose-600 transition p-1"
-                        title="Remove row"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
 
                   {/* Product Search Selector OR Custom Invoice Only Name */}
                   <div>
@@ -1210,9 +1222,9 @@ export default function EditSalesInvoicePage() {
                       />
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                </SortableInvoiceItemCard>
+              )}
+            />
           </div>
         </div>
 

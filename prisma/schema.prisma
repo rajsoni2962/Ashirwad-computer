@@ -295,6 +295,7 @@ model InvoiceItem {
   taxableAmount Float
   gstAmount     Float
   total         Float
+  sortOrder     Int?
 
   @@index([invoiceId])
   @@index([productId])

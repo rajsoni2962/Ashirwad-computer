@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { formatCurrency, formatDate, numberToWords, getInvoiceTypeTitle } from '@/lib/utils';
+import { sortInvoiceItems } from '@/lib/invoice-items';
 
 export interface ThermalReceiptProps {
   invoice: any;
@@ -29,10 +30,11 @@ export default function ThermalReceiptView({
   showQrCode = true,
 }: ThermalReceiptProps) {
   const is58mm = paperWidth === '58mm';
+  const orderedItems = sortInvoiceItems(invoice.items);
   const grandTotal = invoice.grandTotal || 0;
   const paidAmount = invoice.paidAmount || 0;
   const balanceDue = invoice.balanceDue !== undefined ? invoice.balanceDue : grandTotal - paidAmount;
-  const totalQty = invoice.items?.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0) || 0;
+  const totalQty = orderedItems.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0) || 0;
 
   const upiLink = business.upiId
     ? `upi://pay?pa=${encodeURIComponent(business.upiId)}&pn=${encodeURIComponent(business.companyName)}&am=${encodeURIComponent(grandTotal)}&cu=INR&tn=${encodeURIComponent(`Inv ${invoice.invoiceNumber}`)}`
@@ -126,7 +128,7 @@ export default function ThermalReceiptView({
             <span>ITEM</span>
             <span>TOTAL</span>
           </div>
-          {invoice.items?.map((it: any, idx: number) => (
+          {orderedItems.map((it: any, idx: number) => (
             <div key={idx} className="border-b border-dotted border-slate-300 pb-1">
               <div className="font-bold leading-tight">
                 {idx + 1}. {it.description || it.product?.name}
@@ -157,7 +159,7 @@ export default function ThermalReceiptView({
               </tr>
             </thead>
             <tbody className="divide-y divide-dotted divide-slate-300">
-              {invoice.items?.map((it: any, idx: number) => (
+              {orderedItems.map((it: any, idx: number) => (
                 <tr key={idx} className="align-top">
                   <td className="py-1 pr-1">
                     <div className="font-bold leading-tight">
