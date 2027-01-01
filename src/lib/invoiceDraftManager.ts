@@ -44,6 +44,7 @@ export interface InvoiceDraft {
   paymentReference: string;
   notes: string;
   terms: string;
+  showHsn?: boolean;
   overallDiscountPercent: string;
   items: InvoiceDraftItem[];
   grandTotal: number;
@@ -103,6 +104,7 @@ export function saveLocalDraft(draft: Partial<InvoiceDraft> & { id?: string }): 
     paymentReference: draft.paymentReference || '',
     notes: draft.notes !== undefined ? draft.notes : 'Professionally refurbished, fully tested, and ready to use. Clean, reliable, and backed by quality service.',
     terms: draft.terms || '',
+    showHsn: typeof draft.showHsn === 'boolean' ? draft.showHsn : true,
     overallDiscountPercent: draft.overallDiscountPercent || '0',
     items: Array.isArray(draft.items) ? draft.items : [],
     grandTotal,

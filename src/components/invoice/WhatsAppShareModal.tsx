@@ -36,6 +36,8 @@ interface WhatsAppShareModalProps {
   onClose: () => void;
   invoice: any;
   settings?: any;
+  design?: any;
+  showHsn?: boolean;
   invoiceElementId?: string; // ID of DOM element to capture for PDF/Image
   onShared?: () => void;
 }
@@ -45,6 +47,8 @@ export default function WhatsAppShareModal({
   onClose,
   invoice,
   settings,
+  design,
+  showHsn,
   invoiceElementId = 'printable-invoice-document',
   onShared,
 }: WhatsAppShareModalProps) {
@@ -187,11 +191,15 @@ Repair | Upgrade | Build | Service`;
     setGenerating(true);
     try {
       const fullData = await getFullInvoiceData();
-      const { blob, filename } = await generateInvoicePdf(fullData, settings);
+      const { blob, filename } = await generateInvoicePdf(fullData, settings, {
+        design,
+        showHsn,
+      });
       downloadPdfBlob(blob, filename);
     } catch (err: any) {
       console.error('Direct PDF generation error, using server fallback:', err);
-      window.location.href = `/api/invoices/${invoice.id}/pdf`;
+      const q = typeof showHsn === 'boolean' ? `?showHsn=${showHsn}` : '';
+      window.location.href = `/api/invoices/${invoice.id}/pdf${q}`;
     } finally {
       setGenerating(false);
     }
@@ -249,7 +257,10 @@ Repair | Upgrade | Build | Service`;
     try {
       if (shareFormat === 'pdf') {
         const fullData = await getFullInvoiceData();
-        const result = await generateInvoicePdf(fullData, settings);
+        const result = await generateInvoicePdf(fullData, settings, {
+          design,
+          showHsn,
+        });
         const pdfFile = result.file;
         const pdfBlob = result.blob;
         const filename = result.filename;

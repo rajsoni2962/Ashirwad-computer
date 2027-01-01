@@ -66,6 +66,7 @@ import {
   createClientItemId,
   ensureClientItemIds,
 } from '@/lib/invoice-items';
+import { getInvoiceDesign } from '@/lib/invoice-design';
 
 export default function NewSalesInvoicePage() {
   const router = useRouter();
@@ -80,6 +81,7 @@ export default function NewSalesInvoicePage() {
   // Document Type & Tax Configuration
   const [invoiceType, setInvoiceType] = useState('NON_GST');
   const [taxConfiguration, setTaxConfiguration] = useState('NONE');
+  const [showHsn, setShowHsn] = useState(true);
 
   // Form State
   const [customerId, setCustomerId] = useState('');
@@ -200,6 +202,7 @@ export default function NewSalesInvoicePage() {
     setPaymentReference(draft.paymentReference || '');
     if (draft.notes !== undefined) setNotes(draft.notes);
     if (draft.terms !== undefined) setTerms(draft.terms);
+    if (typeof draft.showHsn === 'boolean') setShowHsn(draft.showHsn);
     if (draft.overallDiscountPercent !== undefined) setOverallDiscountPercent(String(draft.overallDiscountPercent));
 
     if (Array.isArray(draft.items) && draft.items.length > 0) {
@@ -237,6 +240,7 @@ export default function NewSalesInvoicePage() {
       paymentReference,
       notes,
       terms,
+      showHsn,
       overallDiscountPercent,
       items,
       grandTotal,
@@ -257,6 +261,7 @@ export default function NewSalesInvoicePage() {
     setCustomerId('');
     setInvoiceType('TAX_INVOICE');
     setTaxConfiguration('CGST_SGST');
+    setShowHsn(true);
     setDate(new Date().toISOString().split('T')[0]);
     setDueDate('');
     setPaymentMode('Cash');
@@ -341,6 +346,8 @@ export default function NewSalesInvoicePage() {
           setTerms(res.data.terms);
           setCustomUnits(parseCustomUnits(res.data.customUnits));
           setHsnMappings(parseHsnMappings(res.data.customHsnMappings));
+          const loadedDesign = getInvoiceDesign(res.data.invoiceDesign);
+          setShowHsn(loadedDesign.showHsnColumn);
         }
       });
   }, []);
@@ -788,6 +795,7 @@ export default function NewSalesInvoicePage() {
         paymentReference,
         notes,
         terms,
+        showHsn,
         overallDiscountPercent,
         items,
         grandTotal,
@@ -813,6 +821,7 @@ export default function NewSalesInvoicePage() {
     paymentReference,
     notes,
     terms,
+    showHsn,
     overallDiscountPercent,
     items,
     grandTotal,
@@ -869,6 +878,7 @@ export default function NewSalesInvoicePage() {
         paymentReference,
         notes,
         terms,
+        showHsn,
         items: items.map((it) => ({
           productId: it.isInvoiceOnly ? null : (it.productId || null),
           isInvoiceOnly: Boolean(it.isInvoiceOnly || !it.productId),
@@ -1105,6 +1115,22 @@ export default function NewSalesInvoicePage() {
                     : 'Intra-state transaction. Split equally as CGST and SGST.'}
                 </p>
               </div>
+            </div>
+
+            {/* Final Invoice HSN/SAC Visibility Toggle */}
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-xs font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={showHsn}
+                  onChange={(e) => setShowHsn(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                />
+                <span>Show HSN/SAC Code in Invoice</span>
+              </label>
+              <span className="text-[11px] text-slate-400">
+                {showHsn ? 'Shown in preview & PDF' : 'Hidden from preview & PDF (codes preserved)'}
+              </span>
             </div>
           </div>
 
@@ -1774,7 +1800,7 @@ export default function NewSalesInvoicePage() {
                   View
                 </Link>
                 <a
-                  href={`/api/invoices/${createdInvoice.id}/pdf`}
+                  href={`/api/invoices/${createdInvoice.id}/pdf?showHsn=${showHsn}`}
                   download
                   className="inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
                 >
@@ -1813,8 +1839,10 @@ export default function NewSalesInvoicePage() {
           onClose={() => setIsWhatsAppOpen(false)}
           invoice={{
             ...createdInvoice,
+            showHsn,
             customer: selectedCustomer,
           }}
+          showHsn={showHsn}
         />
       )}
 

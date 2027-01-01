@@ -198,3 +198,51 @@ export function getInvoiceDesign(rawConfig?: string | null | object): InvoiceDes
     ...parsed,
   };
 }
+
+/**
+ * Resolves whether the HSN/SAC Code column should be shown in the final invoice
+ * preview, print, and PDF output.
+ *
+ * Precedence:
+ * 1. Explicit runtime override (e.g. live toggle before print/download or query param)
+ * 2. Invoice-level `showHsn` field
+ * 3. Saved `invoice.businessSnapshot.showHsn` preference
+ * 4. Design config `showHsnColumn` (from Invoice Settings)
+ * 5. Default `true` (ON for new invoices)
+ *
+ * Note: This strictly controls display visibility and never deletes item HSN codes
+ * or modifies tax/GST/total calculations.
+ */
+export function resolveShowHsnInInvoice(
+  invoice?: any,
+  design?: Partial<InvoiceDesignConfig> | null,
+  explicitOverride?: boolean
+): boolean {
+  if (typeof explicitOverride === 'boolean') {
+    return explicitOverride;
+  }
+
+  if (typeof invoice?.showHsn === 'boolean') {
+    return invoice.showHsn;
+  }
+
+  if (invoice?.businessSnapshot) {
+    try {
+      const snap =
+        typeof invoice.businessSnapshot === 'string'
+          ? JSON.parse(invoice.businessSnapshot)
+          : invoice.businessSnapshot;
+      if (typeof snap?.showHsn === 'boolean') {
+        return snap.showHsn;
+      }
+    } catch {
+      // Ignore malformed JSON
+    }
+  }
+
+  if (typeof design?.showHsnColumn === 'boolean') {
+    return design.showHsnColumn;
+  }
+
+  return true;
+}

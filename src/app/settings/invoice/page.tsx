@@ -913,8 +913,8 @@ export default function InvoiceDesignerPage() {
 
                         <div className="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                           <div>
-                            <span className="text-xs font-bold text-slate-900 block">HSN / SAC Code Column</span>
-                            <span className="text-[11px] text-slate-500">Essential for GST compliant B2B tax bills</span>
+                            <span className="text-xs font-bold text-slate-900 block">Show HSN/SAC Code in Invoice</span>
+                            <span className="text-[11px] text-slate-500">Show or hide the HSN/SAC Code column in invoice preview and PDF. HSN codes are always preserved internally.</span>
                           </div>
                           <input
                             type="checkbox"

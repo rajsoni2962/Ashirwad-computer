@@ -3,6 +3,7 @@
 import React from 'react';
 import { formatCurrency, formatDate, numberToWords, getInvoiceTypeTitle } from '@/lib/utils';
 import { sortInvoiceItems } from '@/lib/invoice-items';
+import { resolveShowHsnInInvoice } from '@/lib/invoice-design';
 
 export interface ThermalReceiptProps {
   invoice: any;
@@ -31,6 +32,7 @@ export default function ThermalReceiptView({
 }: ThermalReceiptProps) {
   const is58mm = paperWidth === '58mm';
   const orderedItems = sortInvoiceItems(invoice.items);
+  const showHsn = resolveShowHsnInInvoice(invoice);
   const grandTotal = invoice.grandTotal || 0;
   const paidAmount = invoice.paidAmount || 0;
   const balanceDue = invoice.balanceDue !== undefined ? invoice.balanceDue : grandTotal - paidAmount;
@@ -168,8 +170,8 @@ export default function ThermalReceiptView({
                     {it.serialNumber && (
                       <div className="text-[9px] text-slate-700">SN: {it.serialNumber}</div>
                     )}
-                    {it.hsnCode && (
-                      <div className="text-[8px] text-slate-600">HSN: {it.hsnCode}</div>
+                    {showHsn && (it.hsn || it.hsnCode) && (
+                      <div className="text-[8px] text-slate-600">HSN: {it.hsn || it.hsnCode}</div>
                     )}
                   </td>
                   <td className="py-1 text-center font-bold">{it.quantity}</td>

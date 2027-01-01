@@ -221,6 +221,7 @@ export async function PUT(
       paymentMode,
       notes,
       terms,
+      showHsn,
       revisionReason,
     } = body;
     const changedBy = auth.user.username;
@@ -459,6 +460,24 @@ export async function PUT(
         });
       }
 
+      // Update businessSnapshot.showHsn if explicitly provided (strictly display visibility; never alters items/tax)
+      let updatedBusinessSnapshot = existingInvoice.businessSnapshot;
+      if (typeof showHsn === 'boolean') {
+        let parsedBizSnap: Record<string, any> = {};
+        if (existingInvoice.businessSnapshot) {
+          try {
+            parsedBizSnap =
+              typeof existingInvoice.businessSnapshot === 'string'
+                ? JSON.parse(existingInvoice.businessSnapshot)
+                : existingInvoice.businessSnapshot;
+          } catch {}
+        }
+        updatedBusinessSnapshot = JSON.stringify({
+          ...parsedBizSnap,
+          showHsn,
+        });
+      }
+
       // 4. Update the invoice record
       const updatedInvoice = await tx.invoice.update({
         where: { id },
@@ -486,6 +505,9 @@ export async function PUT(
           revisionNumber: nextRevision,
           revisionReason: revisionReason.trim(),
           customerSnapshot: newCustomerSnapshot,
+          ...(updatedBusinessSnapshot !== existingInvoice.businessSnapshot
+            ? { businessSnapshot: updatedBusinessSnapshot }
+            : {}),
         },
         include: {
           customer: true,
@@ -697,6 +719,72 @@ export async function PUT(
     });
   } catch (error: any) {
     console.error('Invoice Edit Error:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH /api/invoices/[id]
+ * Lightweight display-preference update (e.g. toggling HSN/SAC column visibility
+ * before downloading or printing) without touching items, stock, taxes, or totals.
+ */
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const auth = await requireAuth(request);
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const { id } = await params;
+    const body = await request.json();
+
+    if (typeof body?.showHsn !== 'boolean') {
+      return NextResponse.json(
+        { success: false, error: 'showHsn boolean is required' },
+        { status: 400 }
+      );
+    }
+
+    const existing = await db.invoice.findUnique({
+      where: { id },
+      select: { id: true, businessSnapshot: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Invoice not found' }, { status: 404 });
+    }
+
+    let parsedBizSnap: Record<string, any> = {};
+    if (existing.businessSnapshot) {
+      try {
+        parsedBizSnap =
+          typeof existing.businessSnapshot === 'string'
+            ? JSON.parse(existing.businessSnapshot)
+            : existing.businessSnapshot;
+      } catch {}
+    }
+
+    const nextBizSnap = JSON.stringify({
+      ...parsedBizSnap,
+      showHsn: body.showHsn,
+    });
+
+    const updated = await db.invoice.update({
+      where: { id },
+      data: { businessSnapshot: nextBizSnap },
+      select: { id: true, businessSnapshot: true },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: updated.id,
+        showHsn: body.showHsn,
+        businessSnapshot: updated.businessSnapshot,
+      },
+    });
+  } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

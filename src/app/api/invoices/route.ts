@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
 import { isValidBusinessGstin } from '@/lib/invoicePdfGenerator';
+import { getInvoiceDesign } from '@/lib/invoice-design';
 import { sortInvoiceItems } from '@/lib/invoice-items';
 
 export async function GET(request: Request) {
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
       paymentReference,
       notes,
       terms,
+      showHsn,
     } = body;
 
     if (!customerId || !items || !items.length) {
@@ -127,6 +129,10 @@ export async function POST(request: Request) {
       stateCode: customer.stateCode || '24',
     };
 
+    const defaultDesign = getInvoiceDesign(settings?.invoiceDesign);
+    const resolvedShowHsn =
+      typeof showHsn === 'boolean' ? showHsn : defaultDesign.showHsnColumn;
+
     const businessSnapshot = {
       companyName: settings?.companyName || 'ASHIRWAD TECHNOLOGIES',
       tagline: settings?.tagline || 'REPAIR | UPGRADE | BUILD | SERVICE',
@@ -143,6 +149,7 @@ export async function POST(request: Request) {
       terms: terms || settings?.terms || '',
       authorizedSignatory: settings?.authorizedSignatory || 'Ashirwad Technologies\nRaj Soni\nProprietor',
       footer: settings?.footer || "Thank you for choosing us—we're always here to help if you need support.",
+      showHsn: resolvedShowHsn,
     };
 
     // GST Safeguard: Do not permit an unregistered business profile to issue a GST Tax Invoice or collect GST

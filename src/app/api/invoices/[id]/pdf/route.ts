@@ -93,6 +93,9 @@ export async function GET(
     const fonts = loadServerFonts();
     const urlObj = new URL(request.url);
     const baseUrl = urlObj.origin;
+    const showHsnParam = urlObj.searchParams.get('showHsn');
+    const explicitShowHsn =
+      showHsnParam === 'true' ? true : showHsnParam === 'false' ? false : undefined;
 
     const { arrayBuffer, filename } = await generateInvoicePdf(invoice, settings, {
       logoBase64,
@@ -100,6 +103,7 @@ export async function GET(
       qrBase64,
       fonts,
       baseUrl,
+      showHsn: explicitShowHsn,
     });
 
     // Record on-demand generation timestamp (never modifies historical invoice numbers/totals)

@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { numberToWords, formatDate, getInvoiceTypeTitle, getInvoiceNumberLabel } from './utils';
-import { getInvoiceDesign } from './invoice-design';
+import { getInvoiceDesign, resolveShowHsnInInvoice } from './invoice-design';
 import { getInvoiceTotalUnitLabel } from './units';
 import { sortInvoiceItems } from './invoice-items';
 
@@ -407,6 +407,7 @@ export interface InvoicePdfOptions {
   signatureBase64?: string;
   qrBase64?: string;
   design?: any;
+  showHsn?: boolean;
   doc?: jsPDF;
   baseUrl?: string;
   fonts?: {
@@ -700,6 +701,16 @@ export async function generateInvoicePdf(
       bizSnapshot?.invoiceDesign ||
       invoice?.businessProfile?.invoiceDesign ||
       settings?.invoiceDesign
+  );
+
+  const showHsnColumn = resolveShowHsnInInvoice(
+    invoice,
+    design,
+    typeof options?.showHsn === 'boolean'
+      ? options.showHsn
+      : typeof options?.design?.showHsnColumn === 'boolean'
+      ? options.design.showHsnColumn
+      : undefined
   );
 
   const rawTagline = (bizSnapshot.tagline || settings?.tagline || 'Beyond Tech Limits')
@@ -1072,16 +1083,37 @@ export async function generateInvoicePdf(
   doc.line(CONTENT_LEFT, 280, CONTENT_RIGHT, 280);
 
   // 4. ITEM TABLE (Starts at y = 289)
+  // Dynamically builds columns so hiding HSN removes the column completely and
+  // redistributes its 49pt width cleanly across Description, Qty, and Unit (exact 544.0pt total).
   let tableY = 289.0;
-  const colDef = [
-    { id: 'num', label: '#', w: 24.5, align: 'center' },
-    { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 226.7, align: 'left' },
-    { id: 'hsn', label: 'HSN', w: 49.0, align: 'center' },
-    { id: 'qty', label: 'QTY', w: 38.1, align: 'center' },
-    { id: 'unit', label: 'UNIT', w: 48.0, align: 'center' },
-    { id: 'rate', label: 'PRICE /\nUNIT', w: 76.2, align: 'right' },
-    { id: 'amount', label: 'AMOUNT', w: 81.5, align: 'right' },
-  ];
+  const colDef = showHsnColumn
+    ? [
+        { id: 'num', label: '#', w: 24.5, align: 'center' },
+        { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 226.7, align: 'left' },
+        { id: 'hsn', label: 'HSN', w: 49.0, align: 'center' },
+        { id: 'qty', label: 'QTY', w: 38.1, align: 'center' },
+        { id: 'unit', label: 'UNIT', w: 48.0, align: 'center' },
+        { id: 'rate', label: 'PRICE /\nUNIT', w: 76.2, align: 'right' },
+        { id: 'amount', label: 'AMOUNT', w: 81.5, align: 'right' },
+      ]
+    : [
+        { id: 'num', label: '#', w: 24.5, align: 'center' },
+        { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 265.7, align: 'left' },
+        { id: 'qty', label: 'QTY', w: 42.1, align: 'center' },
+        { id: 'unit', label: 'UNIT', w: 54.0, align: 'center' },
+        { id: 'rate', label: 'PRICE /\nUNIT', w: 76.2, align: 'right' },
+        { id: 'amount', label: 'AMOUNT', w: 81.5, align: 'right' },
+      ];
+
+  // Precompute exact X-offsets and widths per column id
+  const colPos: Record<string, { x: number; w: number }> = {};
+  {
+    let cx = CONTENT_LEFT;
+    for (const col of colDef) {
+      colPos[col.id] = { x: cx, w: col.w };
+      cx += col.w;
+    }
+  }
 
   const headerH = 28.0;
 
@@ -1153,7 +1185,7 @@ export async function generateInvoicePdf(
       'Item';
     doc.setFont(fontFamily, 'bold');
     doc.setFontSize(9);
-    const splitDesc = doc.splitTextToSize(descText, colDef[1].w - 18);
+    const splitDesc = doc.splitTextToSize(descText, colPos.desc.w - 18);
 
     const rawSerial = String(item.serialNumber || itemSnapshot.serialNumber || '').trim();
     const serial = rawSerial && rawSerial !== 'null' && rawSerial !== '-' ? rawSerial : '';
@@ -1164,7 +1196,7 @@ export async function generateInvoicePdf(
     const extraStr = extraParts.join('  •  ');
     doc.setFont(fontFamily, 'bold');
     doc.setFontSize(7.2);
-    const splitExtra = extraStr ? doc.splitTextToSize(extraStr, colDef[1].w - 18) : [];
+    const splitExtra = extraStr ? doc.splitTextToSize(extraStr, colPos.desc.w - 18) : [];
     const hasExtraNote = splitExtra.length > 0;
 
     const lineStep = 11.25;
@@ -1205,7 +1237,7 @@ export async function generateInvoicePdf(
     doc.setFont(fontFamily, 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
-    doc.text(String(idx + 1), CONTENT_LEFT + colDef[0].w / 2, curRowY + firstLineBaseline, {
+    doc.text(String(idx + 1), colPos.num.x + colPos.num.w / 2, curRowY + firstLineBaseline, {
       align: 'center',
     });
 
@@ -1213,7 +1245,7 @@ export async function generateInvoicePdf(
     doc.setFont(fontFamily, 'bold');
     doc.setFontSize(9);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-    doc.text(splitDesc, CONTENT_LEFT + colDef[0].w + 10, curRowY + firstLineBaseline, {
+    doc.text(splitDesc, colPos.desc.x + 10, curRowY + firstLineBaseline, {
       lineHeightFactor: 1.25,
     });
 
@@ -1222,22 +1254,24 @@ export async function generateInvoicePdf(
       doc.setFont(fontFamily, 'bold');
       doc.setFontSize(7.2);
       doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-      doc.text(splitExtra, CONTENT_LEFT + colDef[0].w + 10, curRowY + extraBaseline, {
+      doc.text(splitExtra, colPos.desc.x + 10, curRowY + extraBaseline, {
         lineHeightFactor: 1.3,
       });
     }
 
-    // HSN
-    const hsnVal = item.hsn || item.hsnCode || itemSnapshot.hsn || '8471';
-    doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-    doc.text(
-      String(hsnVal),
-      CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w / 2,
-      curRowY + firstLineBaseline,
-      { align: 'center' }
-    );
+    // HSN (only rendered when showHsnColumn is enabled; underlying HSN data is always preserved)
+    if (showHsnColumn && colPos.hsn) {
+      const hsnVal = item.hsn || item.hsnCode || itemSnapshot.hsn || '8471';
+      doc.setFont(fontFamily, 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
+      doc.text(
+        String(hsnVal),
+        colPos.hsn.x + colPos.hsn.w / 2,
+        curRowY + firstLineBaseline,
+        { align: 'center' }
+      );
+    }
 
     // Qty
     doc.setFont(fontFamily, 'bold');
@@ -1245,7 +1279,7 @@ export async function generateInvoicePdf(
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     doc.text(
       String(qty),
-      CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w + colDef[3].w / 2,
+      colPos.qty.x + colPos.qty.w / 2,
       curRowY + firstLineBaseline,
       { align: 'center' }
     );
@@ -1257,9 +1291,9 @@ export async function generateInvoicePdf(
     doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
     doc.text(
       unitVal,
-      CONTENT_LEFT + colDef[0].w + colDef[1].w + colDef[2].w + colDef[3].w + colDef[4].w / 2,
+      colPos.unit.x + colPos.unit.w / 2,
       curRowY + firstLineBaseline,
-      { align: 'center', maxWidth: colDef[4].w - 6 }
+      { align: 'center', maxWidth: colPos.unit.w - 6 }
     );
 
     // Price / Unit
@@ -1268,15 +1302,7 @@ export async function generateInvoicePdf(
     doc.setFontSize(8.5);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     const rateStr = fmtMoney(rateVal);
-    const rateX =
-      CONTENT_LEFT +
-      colDef[0].w +
-      colDef[1].w +
-      colDef[2].w +
-      colDef[3].w +
-      colDef[4].w +
-      colDef[5].w -
-      10;
+    const rateX = colPos.rate.x + colPos.rate.w - 10;
     doc.text(rateStr, rateX, curRowY + firstLineBaseline, { align: 'right' });
 
     // Amount

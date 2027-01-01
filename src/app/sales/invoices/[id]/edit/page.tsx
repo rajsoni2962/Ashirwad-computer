@@ -47,6 +47,7 @@ import {
   ensureClientItemIds,
   sortInvoiceItems,
 } from '@/lib/invoice-items';
+import { getInvoiceDesign, resolveShowHsnInInvoice } from '@/lib/invoice-design';
 
 export default function EditSalesInvoicePage() {
   const router = useRouter();
@@ -66,6 +67,7 @@ export default function EditSalesInvoicePage() {
   // Document Type & Tax Configuration
   const [invoiceType, setInvoiceType] = useState('TAX_INVOICE');
   const [taxConfiguration, setTaxConfiguration] = useState('CGST_SGST');
+  const [showHsn, setShowHsn] = useState(true);
 
   // Form State
   const [customerId, setCustomerId] = useState('');
@@ -143,6 +145,8 @@ export default function EditSalesInvoicePage() {
           setOverallDiscountPercent(inv.discountPercent?.toString() || '0');
           setInvoiceType(inv.invoiceType || 'TAX_INVOICE');
           setTaxConfiguration(inv.taxConfiguration || 'CGST_SGST');
+          const loadedDesign = getInvoiceDesign(setRes?.data?.invoiceDesign);
+          setShowHsn(resolveShowHsnInInvoice(inv, loadedDesign));
 
           // Map items (preserving saved user order & stable client IDs)
           const mappedItems = ensureClientItemIds(
@@ -677,6 +681,7 @@ export default function EditSalesInvoicePage() {
         paymentMode,
         notes,
         terms,
+        showHsn,
         revisionReason: revisionReason.trim(),
         changedBy: 'admin',
         items: items.map((it) => ({
@@ -828,6 +833,22 @@ export default function EditSalesInvoicePage() {
                   <option value="NONE">Non-Taxable / No GST</option>
                 </select>
               </div>
+            </div>
+
+            {/* Final Invoice HSN/SAC Visibility Toggle */}
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-xs font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={showHsn}
+                  onChange={(e) => setShowHsn(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                />
+                <span>Show HSN/SAC Code in Invoice</span>
+              </label>
+              <span className="text-[11px] text-slate-400">
+                {showHsn ? 'Shown in preview & PDF' : 'Hidden from preview & PDF (codes preserved)'}
+              </span>
             </div>
           </div>
 
