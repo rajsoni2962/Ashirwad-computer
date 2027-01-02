@@ -801,33 +801,35 @@ export async function generateInvoicePdf(
     } catch {}
   }
 
-  // --- Coordinate Layout ---
+  // --- Coordinate Layout (Exact Compact A4 Portrait: 595.28 × 841.89 pt / 210 × 297 mm) ---
   const PAGE_WIDTH = 595.28;
-  const CONTENT_LEFT = 25.5;
-  const CONTENT_WIDTH = 544.0;
-  const CONTENT_RIGHT = CONTENT_LEFT + CONTENT_WIDTH; // 569.5
+  const PAGE_HEIGHT = 841.89;
+  const CONTENT_LEFT = 26.0;
+  const CONTENT_WIDTH = 543.28;
+  const CONTENT_RIGHT = CONTENT_LEFT + CONTENT_WIDTH; // 569.28
+  const PAGE_BOTTOM_SAFE = 822.0;
 
-  // 1. TOP BANNER: Invoice Type Title
-  const titleY = 31.0;
-  const titleH = 26.0;
+  // 1. TOP BANNER: Compact Invoice Type Title
+  const titleY = 20.0;
+  const titleH = 22.0;
   doc.setFillColor(
     PDF_COLORS.tableHeaderBg[0],
     PDF_COLORS.tableHeaderBg[1],
     PDF_COLORS.tableHeaderBg[2]
   );
-  doc.rect(CONTENT_LEFT, titleY, CONTENT_WIDTH, titleH, 'F');
+  doc.roundedRect(CONTENT_LEFT, titleY, CONTENT_WIDTH, titleH, 4, 4, 'F');
 
   const invoiceTitle = getInvoiceTypeTitle(invoice?.invoiceType);
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.5);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text(invoiceTitle, PAGE_WIDTH / 2, titleY + 17.0, { align: 'center' });
+  doc.text(invoiceTitle, PAGE_WIDTH / 2, titleY + 14.0, { align: 'center' });
 
-  // 2. BUSINESS HEADER
-  // Original AT Logo Box (Left: x=25.5, y=68, width=98, height=98, radius=12)
+  // 2. BUSINESS HEADER (Compact, balanced proportions matching reference design)
+  // Original AT Logo Box (Left: x=26, y=49, 64x64 pt, preserving exact original logo aspect ratio)
   const logoBoxX = CONTENT_LEFT;
-  const logoBoxY = 68.0;
-  const logoBoxSize = 98.0;
+  const logoBoxY = 49.0;
+  const logoBoxSize = 64.0;
 
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(
@@ -835,8 +837,8 @@ export async function generateInvoicePdf(
     PDF_COLORS.tableBorder[1],
     PDF_COLORS.tableBorder[2]
   );
-  doc.setLineWidth(1);
-  doc.roundedRect(logoBoxX, logoBoxY, logoBoxSize, logoBoxSize, 12, 12, 'FD');
+  doc.setLineWidth(0.8);
+  doc.roundedRect(logoBoxX, logoBoxY, logoBoxSize, logoBoxSize, 10, 10, 'FD');
 
   if (logoBase64) {
     try {
@@ -845,13 +847,13 @@ export async function generateInvoicePdf(
       const imgData = logoBase64.startsWith('data:')
         ? logoBase64
         : `data:image/${isPng ? 'png' : 'jpeg'};base64,${logoBase64}`;
-      let imgW = 84;
-      let imgH = 84;
+      let imgW = 54;
+      let imgH = 54;
       try {
         const props = doc.getImageProperties(imgData);
         if (props.width && props.height) {
           const aspect = props.width / props.height;
-          const maxDim = 84;
+          const maxDim = 54;
           if (aspect >= 1) {
             imgW = maxDim;
             imgH = maxDim / aspect;
@@ -869,239 +871,262 @@ export async function generateInvoicePdf(
 
   // Business Identity Block (Right-Aligned at CONTENT_RIGHT)
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(20);
+  doc.setFontSize(15.5);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.text(business.companyName, CONTENT_RIGHT, 88, { align: 'right' });
+  doc.text(business.companyName, CONTENT_RIGHT, 65.0, { align: 'right' });
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8.5);
+  doc.setFontSize(7.8);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text(business.tagline, CONTENT_RIGHT, 102, { align: 'right' });
+  doc.text(business.tagline.toUpperCase(), CONTENT_RIGHT, 76.5, { align: 'right' });
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  doc.text(business.address, CONTENT_RIGHT, 115.5, { align: 'right' });
+  doc.text(business.address, CONTENT_RIGHT, 88.0, { align: 'right' });
 
   // Contact line: "Phone no.: 9662278994  •  Email: rajsoni2962@gmail.com"
-  const contactY = 128.5;
+  const contactY = 99.0;
   const emailPart = business.email;
   const emailLabel = '  •  Email: ';
   const phonePart = business.phone;
   const phoneLabel = 'Phone no.: ';
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
   const emailW = doc.getTextWidth(emailPart);
   doc.text(emailPart, CONTENT_RIGHT, contactY, { align: 'right' });
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
   const emailLabelW = doc.getTextWidth(emailLabel);
   doc.text(emailLabel, CONTENT_RIGHT - emailW, contactY, { align: 'right' });
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
   const phoneW = doc.getTextWidth(phonePart);
   doc.text(phonePart, CONTENT_RIGHT - emailW - emailLabelW, contactY, { align: 'right' });
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
   doc.text(phoneLabel, CONTENT_RIGHT - emailW - emailLabelW - phoneW, contactY, { align: 'right' });
 
   // Business GSTIN line (never fabricated; only shown when genuinely registered)
+  let headerBottomY = 119.5;
   if (isValidBusinessGstin(business.gstin)) {
-    const gstinY = 141.5;
+    const gstinY = 110.0;
     const gstinPart = business.gstin.trim();
     const gstinLabel = 'GSTIN: ';
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     const gstinW = doc.getTextWidth(gstinPart);
     doc.text(gstinPart, CONTENT_RIGHT, gstinY, { align: 'right' });
 
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
     doc.text(gstinLabel, CONTENT_RIGHT - gstinW, gstinY, { align: 'right' });
+    headerBottomY = 121.0;
   }
 
-  // Header Divider (y = 177)
+  // Header Divider
   doc.setDrawColor(
     PDF_COLORS.thinDivider[0],
     PDF_COLORS.thinDivider[1],
     PDF_COLORS.thinDivider[2]
   );
-  doc.setLineWidth(0.75);
-  doc.line(CONTENT_LEFT, 177, CONTENT_RIGHT, 177);
+  doc.setLineWidth(0.7);
+  doc.line(CONTENT_LEFT, headerBottomY, CONTENT_RIGHT, headerBottomY);
 
-  // 3. CUSTOMER AND INVOICE INFORMATION SECTION (y = 178 to 280)
-  const partyY = 178;
-  const splitX = 286.0;
-
-  // Vertical Divider
-  doc.setDrawColor(
-    PDF_COLORS.thinDivider[0],
-    PDF_COLORS.thinDivider[1],
-    PDF_COLORS.thinDivider[2]
-  );
-  doc.setLineWidth(0.75);
-  doc.line(splitX, partyY + 12, splitX, 270);
+  // 3. CUSTOMER AND INVOICE INFORMATION SECTION (Compact & dynamically sized)
+  const partyY = headerBottomY + 5.0;
+  const splitX = 290.0;
 
   // Left Column: BILLED TO (hiding empty optional fields cleanly)
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text('BILLED TO', CONTENT_LEFT, partyY + 16);
+  doc.text('BILLED TO', CONTENT_LEFT, partyY + 9.0);
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(10.5);
+  doc.setFontSize(10.0);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.text(customer.name || 'Walk-in Customer', CONTENT_LEFT, partyY + 31);
+  doc.text(customer.name || 'Walk-in Customer', CONTENT_LEFT, partyY + 21.5);
 
-  let custCursorY = partyY + 44.5;
+  let custCursorY = partyY + 32.5;
 
   const custPhone = String(customer.phone || '').trim();
   if (custPhone && custPhone !== '-' && custPhone !== 'null') {
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
     doc.text('Contact No.: ', CONTENT_LEFT, custCursorY);
     const contactLabelW = doc.getTextWidth('Contact No.: ');
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     doc.text(custPhone, CONTENT_LEFT + contactLabelW, custCursorY);
-    custCursorY += 13.0;
+    custCursorY += 10.5;
   }
 
   const custAddr = String(customer.address || '').trim();
   if (custAddr && custAddr !== '-' && custAddr !== 'null') {
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-    const addrLines = doc.splitTextToSize(`Address: ${custAddr}`, 245);
+    const addrLines = doc.splitTextToSize(`Address: ${custAddr}`, 250);
     doc.text(addrLines[0], CONTENT_LEFT, custCursorY);
-    custCursorY += 12.0;
+    custCursorY += 10.5;
     if (addrLines.length > 1) {
       doc.text(addrLines.slice(1).join(' '), CONTENT_LEFT, custCursorY);
-      custCursorY += 12.0;
+      custCursorY += 10.5;
     }
   }
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
   const stateStr = customer.state
     ? `State: ${customer.state}${customer.stateCode ? ` (Code: ${customer.stateCode})` : ''}`
     : 'State: Gujarat (Code: 24)';
   doc.text(stateStr, CONTENT_LEFT, custCursorY);
-  custCursorY += 12.0;
+  custCursorY += 10.5;
 
   // Customer GSTIN line (preserved for registered buyers; hidden when unset/blank)
   const rawCustGstin = String(customer.gstin || '').trim();
   if (rawCustGstin && rawCustGstin !== 'null' && rawCustGstin !== '-') {
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
     doc.text('GSTIN: ', CONTENT_LEFT, custCursorY);
     const custGstinLabelW = doc.getTextWidth('GSTIN: ');
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     doc.text(rawCustGstin, CONTENT_LEFT + custGstinLabelW, custCursorY);
+    custCursorY += 10.5;
   }
 
   // Right Column: INVOICE DETAILS (Right-aligned at CONTENT_RIGHT)
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text('INVOICE DETAILS', CONTENT_RIGHT, partyY + 16, { align: 'right' });
+  doc.text('INVOICE DETAILS', CONTENT_RIGHT, partyY + 9.0, { align: 'right' });
 
   // Invoice No. / Doc No.
   const invTypeLabel = `${getInvoiceNumberLabel(invoice?.invoiceType).replace(/:+$/, '')}: `;
   const invNum = invoice?.invoiceNumber || '-';
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.5);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
   const invNumW = doc.getTextWidth(invNum);
-  doc.text(invNum, CONTENT_RIGHT, partyY + 31, { align: 'right' });
+  doc.text(invNum, CONTENT_RIGHT, partyY + 21.5, { align: 'right' });
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
-  doc.text(invTypeLabel, CONTENT_RIGHT - invNumW, partyY + 31, { align: 'right' });
+  doc.text(invTypeLabel, CONTENT_RIGHT - invNumW, partyY + 21.5, { align: 'right' });
 
   // Date
   const dateStr = formatDate(invoice?.date);
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(7.5);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
   const dateW = doc.getTextWidth(dateStr);
-  doc.text(dateStr, CONTENT_RIGHT, partyY + 44.5, { align: 'right' });
+  doc.text(dateStr, CONTENT_RIGHT, partyY + 32.5, { align: 'right' });
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
-  doc.text('Date: ', CONTENT_RIGHT - dateW, partyY + 44.5, { align: 'right' });
+  doc.text('Date: ', CONTENT_RIGHT - dateW, partyY + 32.5, { align: 'right' });
 
   // Payment Mode
   const modeStr = invoice?.paymentMode || 'Cash';
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(7.5);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
   const modeW = doc.getTextWidth(modeStr);
-  doc.text(modeStr, CONTENT_RIGHT, partyY + 57.5, { align: 'right' });
+  doc.text(modeStr, CONTENT_RIGHT, partyY + 43.5, { align: 'right' });
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
-  doc.text('Payment Mode: ', CONTENT_RIGHT - modeW, partyY + 57.5, { align: 'right' });
+  doc.text('Payment Mode: ', CONTENT_RIGHT - modeW, partyY + 43.5, { align: 'right' });
 
+  let metaCursorY = partyY + 54.0;
   // Due Date (optional)
   if (invoice?.dueDate) {
     const dueStr = formatDate(invoice.dueDate);
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(8);
+    doc.setFontSize(7.5);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     const dueW = doc.getTextWidth(dueStr);
-    doc.text(dueStr, CONTENT_RIGHT, partyY + 70.5, { align: 'right' });
+    doc.text(dueStr, CONTENT_RIGHT, partyY + 54.5, { align: 'right' });
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
-    doc.text('Due Date: ', CONTENT_RIGHT - dueW, partyY + 70.5, { align: 'right' });
+    doc.text('Due Date: ', CONTENT_RIGHT - dueW, partyY + 54.5, { align: 'right' });
+    metaCursorY = partyY + 65.0;
   }
 
-  // Divider below Party Details (y = 280)
+  const partyBottomY = Math.max(custCursorY, metaCursorY) + 2.0;
+
+  // Vertical Divider sized cleanly to Party section
   doc.setDrawColor(
     PDF_COLORS.thinDivider[0],
     PDF_COLORS.thinDivider[1],
     PDF_COLORS.thinDivider[2]
   );
-  doc.setLineWidth(0.75);
-  doc.line(CONTENT_LEFT, 280, CONTENT_RIGHT, 280);
+  doc.setLineWidth(0.7);
+  doc.line(splitX, partyY + 3.0, splitX, partyBottomY - 5.0);
 
-  // 4. ITEM TABLE (Starts at y = 289)
+  // Divider below Party Details
+  doc.setDrawColor(
+    PDF_COLORS.thinDivider[0],
+    PDF_COLORS.thinDivider[1],
+    PDF_COLORS.thinDivider[2]
+  );
+  doc.setLineWidth(0.7);
+  doc.line(CONTENT_LEFT, partyBottomY, CONTENT_RIGHT, partyBottomY);
+
+  // 4. ITEM TABLE (Adaptive compact density so 1–14+ items fit comfortably on ONE A4 portrait page)
+  const items = sortInvoiceItems(invoice?.items || []);
+  const itemCount = items.length;
+  const isUltraDense = itemCount >= 13;
+  const isDense = itemCount >= 9 && itemCount < 13;
+
+  const headerH = isUltraDense ? 19.0 : isDense ? 20.5 : 23.0;
+  const minRowH = isUltraDense ? 16.5 : isDense ? 18.5 : 22.0;
+  const descFontSize = isUltraDense ? 7.2 : isDense ? 7.6 : 8.2;
+  const extraFontSize = isUltraDense ? 6.1 : isDense ? 6.4 : 6.8;
+  const cellFontSize = isUltraDense ? 7.0 : isDense ? 7.4 : 7.8;
+  const amtFontSize = isUltraDense ? 7.2 : isDense ? 7.6 : 8.2;
+  const lineStep = isUltraDense ? 9.0 : isDense ? 9.6 : 10.2;
+  const extraLineStep = isUltraDense ? 7.8 : isDense ? 8.2 : 8.8;
+  const firstLineBaseline = isUltraDense ? 11.2 : isDense ? 12.2 : 13.8;
+  const totalRowH = isUltraDense ? 18.5 : isDense ? 20.0 : 21.5;
+
+  let tableY = partyBottomY + 8.0;
   // Dynamically builds columns so hiding HSN removes the column completely and
-  // redistributes its 49pt width cleanly across Description, Qty, and Unit (exact 544.0pt total).
-  let tableY = 289.0;
+  // redistributes its 49pt width cleanly across Description, Qty, and Unit (exact 543.28pt total).
   const colDef = showHsnColumn
     ? [
-        { id: 'num', label: '#', w: 24.5, align: 'center' },
-        { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 226.7, align: 'left' },
+        { id: 'num', label: '#', w: 24.0, align: 'center' },
+        { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 226.78, align: 'left' },
         { id: 'hsn', label: 'HSN', w: 49.0, align: 'center' },
-        { id: 'qty', label: 'QTY', w: 38.1, align: 'center' },
+        { id: 'qty', label: 'QTY', w: 38.0, align: 'center' },
         { id: 'unit', label: 'UNIT', w: 48.0, align: 'center' },
-        { id: 'rate', label: 'PRICE /\nUNIT', w: 76.2, align: 'right' },
+        { id: 'rate', label: 'PRICE /\nUNIT', w: 76.0, align: 'right' },
         { id: 'amount', label: 'AMOUNT', w: 81.5, align: 'right' },
       ]
     : [
-        { id: 'num', label: '#', w: 24.5, align: 'center' },
-        { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 265.7, align: 'left' },
-        { id: 'qty', label: 'QTY', w: 42.1, align: 'center' },
+        { id: 'num', label: '#', w: 24.0, align: 'center' },
+        { id: 'desc', label: 'ITEM NAME & SPECIFICATIONS', w: 265.78, align: 'left' },
+        { id: 'qty', label: 'QTY', w: 42.0, align: 'center' },
         { id: 'unit', label: 'UNIT', w: 54.0, align: 'center' },
-        { id: 'rate', label: 'PRICE /\nUNIT', w: 76.2, align: 'right' },
+        { id: 'rate', label: 'PRICE /\nUNIT', w: 76.0, align: 'right' },
         { id: 'amount', label: 'AMOUNT', w: 81.5, align: 'right' },
       ];
 
@@ -1115,8 +1140,6 @@ export async function generateInvoicePdf(
     }
   }
 
-  const headerH = 28.0;
-
   // Draw Table Header
   const drawTableHeader = (y: number) => {
     let x = CONTENT_LEFT;
@@ -1125,7 +1148,7 @@ export async function generateInvoicePdf(
       PDF_COLORS.tableBorder[1],
       PDF_COLORS.tableBorder[2]
     );
-    doc.setLineWidth(0.75);
+    doc.setLineWidth(0.7);
 
     colDef.forEach((col) => {
       doc.setFillColor(
@@ -1140,18 +1163,18 @@ export async function generateInvoicePdf(
     x = CONTENT_LEFT;
     colDef.forEach((col) => {
       doc.setFont(fontFamily, 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(7.2);
       doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
 
       if (col.id === 'rate') {
-        doc.text('PRICE /', x + col.w / 2, y + 11.5, { align: 'center' });
-        doc.text('UNIT', x + col.w / 2, y + 21, { align: 'center' });
+        doc.text('PRICE /', x + col.w / 2, y + headerH * 0.42, { align: 'center' });
+        doc.text('UNIT', x + col.w / 2, y + headerH * 0.78, { align: 'center' });
       } else if (col.align === 'center') {
-        doc.text(col.label, x + col.w / 2, y + 17.5, { align: 'center' });
+        doc.text(col.label, x + col.w / 2, y + headerH * 0.62, { align: 'center' });
       } else if (col.align === 'right') {
-        doc.text(col.label, x + col.w - 10, y + 17.5, { align: 'right' });
+        doc.text(col.label, x + col.w - 8, y + headerH * 0.62, { align: 'right' });
       } else {
-        doc.text(col.label, x + 10, y + 17.5);
+        doc.text(col.label, x + 8, y + headerH * 0.62);
       }
       x += col.w;
     });
@@ -1161,7 +1184,6 @@ export async function generateInvoicePdf(
 
   let curRowY = tableY + headerH;
   let totalQty = 0;
-  const items = sortInvoiceItems(invoice?.items || []);
 
   items.forEach((item: any, idx: number) => {
     let itemSnapshot: any = {};
@@ -1184,8 +1206,8 @@ export async function generateInvoicePdf(
       item.product?.name ||
       'Item';
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(9);
-    const splitDesc = doc.splitTextToSize(descText, colPos.desc.w - 18);
+    doc.setFontSize(descFontSize);
+    const splitDesc = doc.splitTextToSize(descText, colPos.desc.w - 16);
 
     const rawSerial = String(item.serialNumber || itemSnapshot.serialNumber || '').trim();
     const serial = rawSerial && rawSerial !== 'null' && rawSerial !== '-' ? rawSerial : '';
@@ -1195,25 +1217,23 @@ export async function generateInvoicePdf(
     if (warrantyInfo.show && warrantyInfo.formatted) extraParts.push(warrantyInfo.formatted);
     const extraStr = extraParts.join('  •  ');
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(7.2);
-    const splitExtra = extraStr ? doc.splitTextToSize(extraStr, colPos.desc.w - 18) : [];
+    doc.setFontSize(extraFontSize);
+    const splitExtra = extraStr ? doc.splitTextToSize(extraStr, colPos.desc.w - 16) : [];
     const hasExtraNote = splitExtra.length > 0;
 
-    const lineStep = 11.25;
-    const extraLineStep = 9.5;
-    const firstLineBaseline = 15.0;
     const lastDescBaseline = firstLineBaseline + (splitDesc.length - 1) * lineStep;
-    const extraBaseline = lastDescBaseline + 12.0;
+    const extraBaseline = lastDescBaseline + (isUltraDense ? 8.5 : 9.8);
     const lastExtraBaseline = extraBaseline + (splitExtra.length - 1) * extraLineStep;
+    const bottomPad = isUltraDense ? 5.0 : isDense ? 5.8 : 6.8;
     const rowH = Math.max(
-      28.0,
-      (hasExtraNote ? lastExtraBaseline : lastDescBaseline) + 9.0
+      minRowH,
+      (hasExtraNote ? lastExtraBaseline : lastDescBaseline) + bottomPad
     );
 
-    // Multi-page overflow check
-    if (curRowY + rowH > 740) {
+    // Multi-page overflow check (leaves clean printable bottom margin)
+    if (curRowY + rowH > PAGE_BOTTOM_SAFE - 28) {
       doc.addPage();
-      tableY = 31.0;
+      tableY = 24.0;
       drawTableHeader(tableY);
       curRowY = tableY + headerH;
     }
@@ -1225,7 +1245,7 @@ export async function generateInvoicePdf(
       PDF_COLORS.tableBorder[1],
       PDF_COLORS.tableBorder[2]
     );
-    doc.setLineWidth(0.75);
+    doc.setLineWidth(0.65);
 
     colDef.forEach((col) => {
       doc.setFillColor(255, 255, 255);
@@ -1235,7 +1255,7 @@ export async function generateInvoicePdf(
 
     // # index
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(cellFontSize);
     doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
     doc.text(String(idx + 1), colPos.num.x + colPos.num.w / 2, curRowY + firstLineBaseline, {
       align: 'center',
@@ -1243,19 +1263,19 @@ export async function generateInvoicePdf(
 
     // Item description (preserving full specifications)
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(descFontSize);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-    doc.text(splitDesc, colPos.desc.x + 10, curRowY + firstLineBaseline, {
-      lineHeightFactor: 1.25,
+    doc.text(splitDesc, colPos.desc.x + 8, curRowY + firstLineBaseline, {
+      lineHeightFactor: 1.22,
     });
 
     // Serial & Warranty Note underneath in deep navy (wrapped cleanly if long)
     if (hasExtraNote) {
       doc.setFont(fontFamily, 'bold');
-      doc.setFontSize(7.2);
+      doc.setFontSize(extraFontSize);
       doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-      doc.text(splitExtra, colPos.desc.x + 10, curRowY + extraBaseline, {
-        lineHeightFactor: 1.3,
+      doc.text(splitExtra, colPos.desc.x + 8, curRowY + extraBaseline, {
+        lineHeightFactor: 1.25,
       });
     }
 
@@ -1263,7 +1283,7 @@ export async function generateInvoicePdf(
     if (showHsnColumn && colPos.hsn) {
       const hsnVal = item.hsn || item.hsnCode || itemSnapshot.hsn || '8471';
       doc.setFont(fontFamily, 'normal');
-      doc.setFontSize(8.5);
+      doc.setFontSize(cellFontSize);
       doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
       doc.text(
         String(hsnVal),
@@ -1275,7 +1295,7 @@ export async function generateInvoicePdf(
 
     // Qty
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(cellFontSize);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     doc.text(
       String(qty),
@@ -1287,7 +1307,7 @@ export async function generateInvoicePdf(
     // Unit
     const unitVal = String(item.unit || itemSnapshot.unit || 'Pcs').trim() || 'Pcs';
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(unitVal.length > 8 ? 7 : 8);
+    doc.setFontSize(unitVal.length > 8 ? 6.8 : cellFontSize);
     doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
     doc.text(
       unitVal,
@@ -1299,32 +1319,32 @@ export async function generateInvoicePdf(
     // Price / Unit
     const rateVal = Number(item.rate !== undefined ? item.rate : itemSnapshot.rate) || 0;
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(cellFontSize);
     doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
     const rateStr = fmtMoney(rateVal);
-    const rateX = colPos.rate.x + colPos.rate.w - 10;
+    const rateX = colPos.rate.x + colPos.rate.w - 8;
     doc.text(rateStr, rateX, curRowY + firstLineBaseline, { align: 'right' });
 
-    // Amount
-    const totalVal =
-      Number(
-        item.total !== undefined
-          ? item.total
-          : item.amount !== undefined
-          ? item.amount
-          : itemSnapshot.total
-      ) || qty * rateVal;
+    // Amount (preserve explicit 0.00 manual/free item totals; never treat 0 as falsy)
+    const rawTotalCandidate =
+      item.total !== undefined && item.total !== null
+        ? Number(item.total)
+        : item.amount !== undefined && item.amount !== null
+        ? Number(item.amount)
+        : itemSnapshot.total !== undefined && itemSnapshot.total !== null
+        ? Number(itemSnapshot.total)
+        : qty * rateVal;
+    const totalVal = Number.isFinite(rawTotalCandidate) ? rawTotalCandidate : qty * rateVal;
     doc.setFont(fontFamily, 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(amtFontSize);
     const amtStr = fmtMoney(totalVal);
-    const amtX = CONTENT_RIGHT - 10;
+    const amtX = CONTENT_RIGHT - 8;
     doc.text(amtStr, amtX, curRowY + firstLineBaseline, { align: 'right' });
 
     curRowY += rowH;
   });
 
   // Total Row (Label + Final Monetary Amount only — total quantity and unit intentionally omitted)
-  const totalRowH = 24.0;
   const amountColW = colDef[colDef.length - 1].w;
   const totalLabelSpanW = CONTENT_WIDTH - amountColW;
 
@@ -1333,7 +1353,7 @@ export async function generateInvoicePdf(
     PDF_COLORS.tableBorder[1],
     PDF_COLORS.tableBorder[2]
   );
-  doc.setLineWidth(0.75);
+  doc.setLineWidth(0.7);
 
   // Left spanning cell for "Total" label
   doc.setFillColor(
@@ -1353,120 +1373,137 @@ export async function generateInvoicePdf(
 
   // "Total" label neatly right-aligned adjacent to the Amount column
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(8.2);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.text('Total', CONTENT_LEFT + totalLabelSpanW - 12, curRowY + 15.5, { align: 'right' });
+  doc.text('Total', CONTENT_LEFT + totalLabelSpanW - 10, curRowY + totalRowH * 0.65, { align: 'right' });
 
   // Total Amount
   const subtotalVal = invoice?.subtotal !== undefined ? Number(invoice.subtotal) : grandTotal;
-  doc.setFontSize(9.5);
-  doc.text(fmtMoney(subtotalVal), CONTENT_RIGHT - 10, curRowY + 15.5, { align: 'right' });
+  doc.setFontSize(8.6);
+  doc.text(fmtMoney(subtotalVal), CONTENT_RIGHT - 8, curRowY + totalRowH * 0.65, { align: 'right' });
 
   curRowY += totalRowH;
 
-  // Check if lower summary & terms section needs a new page (when many items fill page 1)
-  if (curRowY + 290 > 810) {
+  // --- Pre-measure Lower Summary + Terms + Signatory + Footer so nothing ever clips or breaks awkwardly ---
+  const boxLeftW = 290.0;
+  doc.setFont(fontFamily, 'bolditalic');
+  doc.setFontSize(8.0);
+  const wordsStr = numberToWords(Math.round(grandTotal));
+  const splitWords = doc.splitTextToSize(wordsStr, boxLeftW - 18);
+  const box1H = Math.max(23.0, splitWords.length * 10.5 + 11.0);
+
+  doc.setFont(fontFamily, 'normal');
+  doc.setFontSize(7.0);
+  const descLines = doc.splitTextToSize(dynamicContent.descriptionNote, boxLeftW - 16);
+  const box2H = Math.max(38.0, 21.0 + descLines.length * 9.5 + 6.0);
+
+  const box3H = 74.0;
+  const lowerBoxesGap = 7.5;
+  const leftBlockTotalH = 12.0 + box1H + lowerBoxesGap + box2H + lowerBoxesGap + box3H;
+
+  doc.setFont(fontFamily, 'normal');
+  doc.setFontSize(6.7);
+  let measuredTermsH = 12.0;
+  const wrappedTermsEntries = dynamicContent.termsList.map((t: string) => {
+    const lines = doc.splitTextToSize(t, 348.0);
+    measuredTermsH += lines.length * 9.2 + 1.5;
+    return lines;
+  });
+  const sigBlockH = 66.0;
+  const termsAndSigH = Math.max(measuredTermsH, sigBlockH);
+  const footerAreaH = 22.0;
+  const totalLowerTailH = 12.0 + leftBlockTotalH + 14.0 + 12.0 + termsAndSigH + 12.0 + footerAreaH;
+
+  // Only start a new page if the compact lower block genuinely cannot fit within A4 printable bounds
+  if (curRowY + totalLowerTailH > PAGE_BOTTOM_SAFE) {
     doc.addPage();
-    curRowY = 30.0;
+    curRowY = 24.0;
   }
 
   // 5. SECTION BELOW TABLE: AMOUNT IN WORDS, DETAILS & FINANCIAL BREAKDOWN
-  const secY = curRowY + 16.0;
+  const secY = curRowY + 13.0;
 
-  // LEFT BLOCK (Width: 294 pt)
+  // LEFT BLOCK (Width: 290 pt)
   // Box 1: INVOICE AMOUNT IN WORDS:
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(6.8);
   doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
   doc.text('INVOICE AMOUNT IN WORDS:', CONTENT_LEFT, secY);
 
-  const box1Y = secY + 5.0;
-  const box1W = 294.0;
-  doc.setFont(fontFamily, 'bolditalic');
-  doc.setFontSize(8.5);
-  const wordsStr = numberToWords(Math.round(grandTotal));
-  const splitWords = doc.splitTextToSize(wordsStr, box1W - 20);
-  const box1H = Math.max(26.0, splitWords.length * 11.5 + 12.0);
-
+  const box1Y = secY + 4.5;
   doc.setFillColor(PDF_COLORS.sectionBg[0], PDF_COLORS.sectionBg[1], PDF_COLORS.sectionBg[2]);
   doc.setDrawColor(
     PDF_COLORS.thinDivider[0],
     PDF_COLORS.thinDivider[1],
     PDF_COLORS.thinDivider[2]
   );
-  doc.setLineWidth(1);
-  doc.roundedRect(CONTENT_LEFT, box1Y, box1W, box1H, 6, 6, 'FD');
+  doc.setLineWidth(0.8);
+  doc.roundedRect(CONTENT_LEFT, box1Y, boxLeftW, box1H, 5, 5, 'FD');
 
+  doc.setFont(fontFamily, 'bolditalic');
+  doc.setFontSize(8.0);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  doc.text(splitWords, CONTENT_LEFT + 10, box1Y + 16.5, { lineHeightFactor: 1.25 });
+  doc.text(splitWords, CONTENT_LEFT + 9, box1Y + 14.5, { lineHeightFactor: 1.22 });
 
   // Box 2: Description & Condition Box
-  const box2Y = box1Y + box1H + 10.0;
-  const box2W = 294.0;
-  doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.2);
-  const descLines = doc.splitTextToSize(dynamicContent.descriptionNote, box2W - 16);
-  const box2H = Math.max(52.0, 24.0 + descLines.length * 10.0 + 8.0);
-
+  const box2Y = box1Y + box1H + lowerBoxesGap;
   doc.setFillColor(PDF_COLORS.infoBoxBg[0], PDF_COLORS.infoBoxBg[1], PDF_COLORS.infoBoxBg[2]);
   doc.setDrawColor(
     PDF_COLORS.infoBoxBorder[0],
     PDF_COLORS.infoBoxBorder[1],
     PDF_COLORS.infoBoxBorder[2]
   );
-  doc.roundedRect(CONTENT_LEFT, box2Y, box2W, box2H, 7, 7, 'FD');
+  doc.roundedRect(CONTENT_LEFT, box2Y, boxLeftW, box2H, 5, 5, 'FD');
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text('Description & Condition:', CONTENT_LEFT + 8, box2Y + 14);
+  doc.text('Description & Condition:', CONTENT_LEFT + 8, box2Y + 12.5);
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.0);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  doc.text(descLines, CONTENT_LEFT + 8, box2Y + 26.5, { lineHeightFactor: 1.35 });
+  doc.text(descLines, CONTENT_LEFT + 8, box2Y + 23.0, { lineHeightFactor: 1.3 });
 
-  // Box 3: Bank & Payment Details Box (with QR Code)
-  const box3Y = box2Y + box2H + 10.0;
-  const box3W = 294.0;
-  const box3H = 92.0;
+  // Box 3: Bank & Payment Details Box (with compact QR Code)
+  const box3Y = box2Y + box2H + lowerBoxesGap;
   doc.setFillColor(PDF_COLORS.sectionBg[0], PDF_COLORS.sectionBg[1], PDF_COLORS.sectionBg[2]);
   doc.setDrawColor(
     PDF_COLORS.thinDivider[0],
     PDF_COLORS.thinDivider[1],
     PDF_COLORS.thinDivider[2]
   );
-  doc.roundedRect(CONTENT_LEFT, box3Y, box3W, box3H, 7, 7, 'FD');
+  doc.roundedRect(CONTENT_LEFT, box3Y, boxLeftW, box3H, 5, 5, 'FD');
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text('Bank & Payment Details:', CONTENT_LEFT + 8, box3Y + 14);
+  doc.text('Bank & Payment Details:', CONTENT_LEFT + 8, box3Y + 12.5);
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.0);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  doc.text(`Bank Name: ${business.bankName}`, CONTENT_LEFT + 8, box3Y + 28);
-  doc.text(`Account No.: ${business.accountNumber}`, CONTENT_LEFT + 8, box3Y + 41);
-  doc.text(`IFSC Code: ${business.ifscCode}`, CONTENT_LEFT + 8, box3Y + 54);
+  doc.text(`Bank Name: ${business.bankName}`, CONTENT_LEFT + 8, box3Y + 24.5);
+  doc.text(`Account No.: ${business.accountNumber}`, CONTENT_LEFT + 8, box3Y + 35.5);
+  doc.text(`IFSC Code: ${business.ifscCode}`, CONTENT_LEFT + 8, box3Y + 46.5);
 
-  doc.text('UPI ID: ', CONTENT_LEFT + 8, box3Y + 67);
+  doc.text('UPI ID: ', CONTENT_LEFT + 8, box3Y + 57.5);
   const upiW = doc.getTextWidth('UPI ID: ');
   doc.setFont(fontFamily, 'bold');
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
-  doc.text(business.upiId, CONTENT_LEFT + 8 + upiW, box3Y + 67);
+  doc.text(business.upiId, CONTENT_LEFT + 8 + upiW, box3Y + 57.5);
 
   // QR Code on right inside Box 3
-  const qrSize = 65.0;
-  const qrX = CONTENT_LEFT + box3W - 8.0 - qrSize;
-  const qrY = box3Y + 8.0;
+  const qrSize = 52.0;
+  const qrX = CONTENT_LEFT + boxLeftW - 8.0 - qrSize;
+  const qrY = box3Y + 7.0;
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(
     PDF_COLORS.tableBorder[0],
     PDF_COLORS.tableBorder[1],
     PDF_COLORS.tableBorder[2]
   );
-  doc.setLineWidth(0.75);
+  doc.setLineWidth(0.7);
   doc.roundedRect(qrX, qrY, qrSize, qrSize, 4, 4, 'FD');
 
   if (qrBase64) {
@@ -1476,20 +1513,20 @@ export async function generateInvoicePdf(
   }
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(6.5);
+  doc.setFontSize(6.0);
   doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
-  doc.text('Scan & Pay', qrX + qrSize / 2, qrY + qrSize + 9.5, { align: 'center' });
+  doc.text('Scan & Pay', qrX + qrSize / 2, qrY + qrSize + 8.0, { align: 'center' });
 
   // RIGHT BLOCK: REBALANCED FINANCIAL SUMMARY CARD (Sub Total, Discount/Tax, Grand Total)
   // Note: Received / Paid and Balance Due are intentionally omitted from the invoice PDF.
-  const summaryCardX = 335.0;
-  const summaryCardW = CONTENT_RIGHT - summaryCardX; // 234.5 pt
-  const summaryLabelX = summaryCardX + 12.0;
-  const summaryValX = CONTENT_RIGHT - 12.0;
+  const summaryCardX = 336.0;
+  const summaryCardW = CONTENT_RIGHT - summaryCardX; // 233.28 pt
+  const summaryLabelX = summaryCardX + 11.0;
+  const summaryValX = CONTENT_RIGHT - 11.0;
 
   // Heading aligned cleanly with "INVOICE AMOUNT IN WORDS:" on the left
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(6.8);
   doc.setTextColor(PDF_COLORS.muted[0], PDF_COLORS.muted[1], PDF_COLORS.muted[2]);
   doc.text('AMOUNT SUMMARY:', summaryCardX, secY);
 
@@ -1584,11 +1621,11 @@ export async function generateInvoicePdf(
     });
   }
 
-  const rowStepH = 22.0;
-  const topPad = 10.0;
-  const grandTotalBarH = 36.0;
+  const rowStepH = 19.5;
+  const topPad = 8.0;
+  const grandTotalBarH = 31.0;
   const summaryCardY = box1Y;
-  const rowsAreaH = topPad + summaryRows.length * rowStepH + 4.0;
+  const rowsAreaH = topPad + summaryRows.length * rowStepH + 3.0;
   const summaryCardH = rowsAreaH + grandTotalBarH;
 
   // Outer silver-bordered card
@@ -1598,8 +1635,8 @@ export async function generateInvoicePdf(
     PDF_COLORS.tableBorder[1],
     PDF_COLORS.tableBorder[2]
   );
-  doc.setLineWidth(0.9);
-  doc.roundedRect(summaryCardX, summaryCardY, summaryCardW, summaryCardH, 7, 7, 'FD');
+  doc.setLineWidth(0.8);
+  doc.roundedRect(summaryCardX, summaryCardY, summaryCardW, summaryCardH, 6, 6, 'FD');
 
   // Subtle navy-tinted Grand Total footer strip inside the card
   const grandBarY = summaryCardY + rowsAreaH;
@@ -1608,9 +1645,8 @@ export async function generateInvoicePdf(
     PDF_COLORS.tableHeaderBg[1],
     PDF_COLORS.tableHeaderBg[2]
   );
-  doc.roundedRect(summaryCardX + 0.5, grandBarY, summaryCardW - 1.0, grandTotalBarH - 0.5, 6, 6, 'F');
-  // Square off top corners of the Grand Total strip so it joins cleanly with the card body
-  doc.rect(summaryCardX + 0.5, grandBarY, summaryCardW - 1.0, 8, 'F');
+  doc.roundedRect(summaryCardX + 0.5, grandBarY, summaryCardW - 1.0, grandTotalBarH - 0.5, 5, 5, 'F');
+  doc.rect(summaryCardX + 0.5, grandBarY, summaryCardW - 1.0, 7, 'F');
 
   // Crisp top border separating breakdown rows from Grand Total
   doc.setDrawColor(
@@ -1618,20 +1654,20 @@ export async function generateInvoicePdf(
     PDF_COLORS.tableBorder[1],
     PDF_COLORS.tableBorder[2]
   );
-  doc.setLineWidth(0.75);
+  doc.setLineWidth(0.7);
   doc.line(summaryCardX, grandBarY, CONTENT_RIGHT, grandBarY);
 
   // Render breakdown rows
-  let calcY = summaryCardY + topPad + 11.0;
+  let calcY = summaryCardY + topPad + 9.5;
   summaryRows.forEach((row, idx) => {
     const col = row.color || PDF_COLORS.bodyText;
     doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.0);
     doc.setTextColor(col[0], col[1], col[2]);
     doc.text(row.label, summaryLabelX, calcY);
 
     doc.setFont(fontFamily, row.boldValue ? 'bold' : 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.0);
     doc.setTextColor(
       row.boldValue ? PDF_COLORS.mainText[0] : col[0],
       row.boldValue ? PDF_COLORS.mainText[1] : col[1],
@@ -1645,21 +1681,21 @@ export async function generateInvoicePdf(
         PDF_COLORS.thinDivider[1],
         PDF_COLORS.thinDivider[2]
       );
-      doc.setLineWidth(0.5);
-      doc.line(summaryLabelX, calcY + 7.5, summaryValX, calcY + 7.5);
+      doc.setLineWidth(0.45);
+      doc.line(summaryLabelX, calcY + 6.5, summaryValX, calcY + 6.5);
     }
     calcY += rowStepH;
   });
 
   // Render Grand Total inside the highlighted bar
-  const grandBaselineY = grandBarY + 22.5;
+  const grandBaselineY = grandBarY + 19.5;
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(11.5);
+  doc.setFontSize(10.5);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
   doc.text('Grand Total:', summaryLabelX, grandBaselineY);
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(12.5);
+  doc.setFontSize(11.5);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
   doc.text(fmtMoney(grandTotal), summaryValX, grandBaselineY, { align: 'right' });
 
@@ -1672,82 +1708,84 @@ export async function generateInvoicePdf(
     PDF_COLORS.thinDivider[1],
     PDF_COLORS.thinDivider[2]
   );
-  doc.setLineWidth(0.75);
+  doc.setLineWidth(0.7);
   doc.line(CONTENT_LEFT, termsDividerY, CONTENT_RIGHT, termsDividerY);
 
-  // Terms and Conditions (Left, wrapped cleanly so it never collides with Signatory on Right)
-  const termsY = termsDividerY + 14.0;
+  // Terms and Conditions (Left, compact readable text, never colliding with Signatory)
+  const termsY = termsDividerY + 13.0;
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(PDF_COLORS.accent[0], PDF_COLORS.accent[1], PDF_COLORS.accent[2]);
   doc.text('TERMS AND CONDITIONS:', CONTENT_LEFT, termsY);
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(6.8);
+  doc.setFontSize(6.7);
   doc.setTextColor(PDF_COLORS.bodyText[0], PDF_COLORS.bodyText[1], PDF_COLORS.bodyText[2]);
-  let curTermY = termsY + 12.0;
-  dynamicContent.termsList.forEach((t: string) => {
-    const wrappedTerm = doc.splitTextToSize(t, 345.0);
-    doc.text(wrappedTerm, CONTENT_LEFT, curTermY, { lineHeightFactor: 1.25 });
-    curTermY += wrappedTerm.length * 9.5 + 1.5;
+  let curTermY = termsY + 11.0;
+  wrappedTermsEntries.forEach((wrappedTerm: string[]) => {
+    doc.text(wrappedTerm, CONTENT_LEFT, curTermY, { lineHeightFactor: 1.24 });
+    curTermY += wrappedTerm.length * 9.2 + 1.5;
   });
 
   // Authorized Signatory (Right)
-  const sigX = 389.0;
+  const sigX = 394.0;
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.text(`For: ${business.companyName}`, CONTENT_RIGHT, termsDividerY + 18.0, {
+  doc.text(`For: ${business.companyName}`, CONTENT_RIGHT, termsDividerY + 15.0, {
     align: 'right',
   });
 
   if (signatureBase64) {
     try {
-      const sigW = 85.0;
-      const sigH = 35.1;
+      const sigW = 76.0;
+      const sigH = 31.4;
       doc.addImage(
         signatureBase64,
         'JPEG',
         CONTENT_RIGHT - sigW,
-        termsDividerY + 26.0,
+        termsDividerY + 21.0,
         sigW,
         sigH
       );
     } catch {}
   }
 
-  const sigLineY = termsDividerY + 67.0;
+  const sigLineY = termsDividerY + 57.0;
   doc.setDrawColor(
     PDF_COLORS.sigAccentLine[0],
     PDF_COLORS.sigAccentLine[1],
     PDF_COLORS.sigAccentLine[2]
   );
-  doc.setLineWidth(0.75);
+  doc.setLineWidth(0.7);
   doc.line(sigX, sigLineY, CONTENT_RIGHT, sigLineY);
 
   doc.setFont(fontFamily, 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
   doc.setTextColor(PDF_COLORS.mainText[0], PDF_COLORS.mainText[1], PDF_COLORS.mainText[2]);
-  doc.text('Authorized Signatory', CONTENT_RIGHT, sigLineY + 11.0, { align: 'right' });
+  doc.text('Authorized Signatory', CONTENT_RIGHT, sigLineY + 10.5, { align: 'right' });
 
-  // 7. FOOTER DIVIDER AND SINGLE THANK-YOU MESSAGE
-  const footerLineY = Math.max(722.0, curTermY + 8.0, sigLineY + 22.0);
+  // 7. FOOTER DIVIDER AND SINGLE THANK-YOU MESSAGE (Always inside printable A4 boundary)
+  const footerLineY = Math.min(
+    PAGE_HEIGHT - 28.0,
+    Math.max(curTermY + 10.0, sigLineY + 19.0)
+  );
   doc.setDrawColor(
     PDF_COLORS.thinDivider[0],
     PDF_COLORS.thinDivider[1],
     PDF_COLORS.thinDivider[2]
   );
-  doc.setLineWidth(0.75);
+  doc.setLineWidth(0.65);
   doc.line(CONTENT_LEFT, footerLineY, CONTENT_RIGHT, footerLineY);
 
   doc.setFont(fontFamily, 'normal');
-  doc.setFontSize(7.2);
+  doc.setFontSize(6.8);
   doc.setTextColor(
     PDF_COLORS.footerText[0],
     PDF_COLORS.footerText[1],
     PDF_COLORS.footerText[2]
   );
-  doc.text(dynamicContent.footerMessage, PAGE_WIDTH / 2, footerLineY + 13.0, {
+  doc.text(dynamicContent.footerMessage, PAGE_WIDTH / 2, footerLineY + 11.5, {
     align: 'center',
   });
 

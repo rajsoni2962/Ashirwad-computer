@@ -90,40 +90,98 @@ body {
   background: #94a3b8;
 }
 
-/* Print Specific Rules for A4 Invoices (Strictly Preserved) */
+/* Dedicated Invoice Preview Scaling & Print Rules for Single-Page A4 Portrait (210 × 297 mm) */
+.invoice-preview-viewport {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.invoice-preview-stage {
+  position: relative;
+  margin: 0 auto;
+}
+
+.invoice-a4-sheet {
+  width: 210mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #0f172a;
+}
+
 @media print {
   @page {
     size: A4 portrait;
     margin: 0;
   }
 
-  html, body {
+  html,
+  body {
+    width: 210mm !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
+    overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  aside, header, nav, .print\:hidden {
+  aside,
+  header,
+  nav,
+  footer.app-footer,
+  .print\:hidden {
     display: none !important;
   }
 
+  .app-shell-root,
+  .app-shell-main,
   main {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
     padding: 0 !important;
     margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .invoice-preview-viewport,
+  .invoice-preview-stage {
+    width: 210mm !important;
+    height: auto !important;
     overflow: visible !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .invoice-preview-scaler {
+    transform: none !important;
+    width: 210mm !important;
+    height: auto !important;
   }
 
   .print-container {
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 8mm 12mm !important;
+    padding: 7mm 9mm !important;
     margin: 0 auto !important;
-    width: 100% !important;
+    width: 210mm !important;
     max-width: 210mm !important;
-    min-height: 297mm !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    page-break-after: avoid !important;
+  }
+
+  .invoice-avoid-break,
+  .print-container tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

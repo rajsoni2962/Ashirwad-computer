@@ -21,21 +21,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <AppLayoutContext.Provider value={true}>
-      <div className="flex h-screen bg-slate-50 text-slate-800 antialiased overflow-hidden">
+      <div className="app-shell-root flex h-screen bg-slate-50 text-slate-800 antialiased overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
         {/* Sidebar */}
         <Sidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
         {/* Main Workspace Area */}
-        <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+        <div className="app-shell-main flex-1 flex flex-col min-w-0 h-screen overflow-hidden print:block print:h-auto print:overflow-visible">
           <Header onToggleMobile={() => setMobileOpen(!mobileOpen)} />
-          <main className="flex-1 overflow-y-auto p-4 pb-20 sm:p-6 sm:pb-20 lg:p-8 custom-scrollbar">
-            <div className="max-w-7xl mx-auto space-y-6">
+          <main className="flex-1 overflow-y-auto p-4 pb-20 sm:p-6 sm:pb-20 lg:p-8 custom-scrollbar print:p-0 print:m-0 print:overflow-visible">
+            <div className="max-w-7xl mx-auto space-y-6 print:max-w-none print:space-y-0">
               {children}
             </div>
           </main>
-          <MobileBottomNav />
+          <div className="print:hidden">
+            <MobileBottomNav />
+          </div>
         </div>
-        <GlobalKeyboardShortcuts />
+        <div className="print:hidden">
+          <GlobalKeyboardShortcuts />
+        </div>
       </div>
     </AppLayoutContext.Provider>
   );
