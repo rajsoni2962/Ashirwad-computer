@@ -408,11 +408,6 @@ export default function InvoicePrintView({
     design.borderRadius === 'rounded' ? 'rounded-3xl' :
     'rounded-2xl';
 
-  const paddingClass =
-    design.pageMargin === 'compact' ? 'px-5 py-4' :
-    design.pageMargin === 'spacious' ? 'px-9 py-7' :
-    'px-7 py-5';
-
   const fontScaleClass =
     design.fontSizeScale === 'compact' ? 'text-[10.5px] leading-snug' :
     design.fontSizeScale === 'large' ? 'text-[12px] leading-snug' :
@@ -789,19 +784,20 @@ export default function InvoicePrintView({
               id="printable-invoice-document"
               ref={printRef}
               style={fontStyle}
-              className={`print-container invoice-a4-sheet bg-white shadow-lg border border-slate-200 print:border-none print:shadow-none print:rounded-none print:m-0 text-slate-900 ${radiusClass} ${paddingClass} ${fontScaleClass}`}
+              className={`print-container invoice-a4-sheet bg-white shadow-lg border border-slate-200 print:border-none print:shadow-none print:rounded-none print:m-0 text-slate-900 ${radiusClass} ${fontScaleClass}`}
             >
+              <div className="invoice-a4-inner">
               {/* Top Title Banner */}
-              <div className="w-full py-1.5 bg-[#EEF2F9] text-[#1E3A8A] font-bold text-[11px] tracking-wider uppercase text-center rounded">
+              <div className="w-full py-1.5 px-3 bg-[#EEF2F9] text-[#1E3A8A] font-bold text-[11px] tracking-wider uppercase text-center rounded">
                 {getInvoiceTypeTitle(currentInvoice.invoiceType)}
               </div>
 
               {/* Header Row: Original AT Logo & Compact Business Details */}
               <div
-                className={`py-2.5 border-b border-[#CBD5E1] items-center invoice-avoid-break ${
+                className={`py-3 border-b border-[#CBD5E1] items-center invoice-avoid-break ${
                   design.logoPosition === 'center'
                     ? 'flex flex-col text-center gap-2'
-                    : 'grid grid-cols-12 gap-3'
+                    : 'grid grid-cols-12 gap-4'
                 }`}
               >
                 {/* Logo */}
@@ -852,11 +848,27 @@ export default function InvoicePrintView({
                       {business.tagline}
                     </p>
                   )}
-                  <p className="text-[10.5px] text-slate-600 mt-1 max-w-md ml-auto font-normal leading-snug">
+                  <p
+                    className={`text-[10.5px] text-slate-600 mt-1 max-w-md font-normal leading-snug ${
+                      design.logoPosition === 'center'
+                        ? 'mx-auto'
+                        : design.logoPosition === 'right' || design.logoPosition === 'hidden'
+                        ? 'mr-auto'
+                        : 'ml-auto'
+                    }`}
+                  >
                     {business.address}
                   </p>
                   {design.showContactInfo && (
-                    <div className="text-[10.5px] text-slate-600 mt-0.5 space-x-1.5">
+                    <div
+                      className={`text-[10.5px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-1.5 ${
+                        design.logoPosition === 'center'
+                          ? 'justify-center'
+                          : design.logoPosition === 'right' || design.logoPosition === 'hidden'
+                          ? 'justify-start'
+                          : 'justify-end'
+                      }`}
+                    >
                       <span>Phone no.: <strong className="font-semibold text-slate-900">{business.phone}</strong></span>
                       <span>•</span>
                       <span>Email: <strong className="font-semibold text-slate-900">{business.email}</strong></span>
@@ -870,12 +882,12 @@ export default function InvoicePrintView({
                 </div>
               </div>
 
-              {/* Party and Invoice Details Row */}
-              <div className="grid grid-cols-2 gap-3 py-2.5 border-b border-[#CBD5E1] invoice-avoid-break">
+              {/* Party and Invoice Details Row (Symmetric 50/50 split with centered divider) */}
+              <div className="grid grid-cols-2 gap-0 py-3 border-b border-[#CBD5E1] invoice-avoid-break">
                 {design.swapCustomerMetaPosition ? (
                   <>
                     {/* Swapped: Invoice Details on Left */}
-                    <div className="border-r border-[#CBD5E1] pr-3 space-y-0.5 text-left">
+                    <div className="border-r border-[#CBD5E1] pr-4 space-y-0.5 text-left">
                       <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                         {design.invoiceMetaTitle || 'INVOICE DETAILS'}
                       </div>
@@ -900,7 +912,7 @@ export default function InvoicePrintView({
                     </div>
 
                     {/* Bill To on Right */}
-                    <div className="pl-3 text-right">
+                    <div className="pl-4 text-right">
                       <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                         {design.customerCardTitle || 'BILLED TO'}
                       </div>
@@ -935,7 +947,7 @@ export default function InvoicePrintView({
                 ) : (
                   <>
                     {/* Normal: Bill To on Left */}
-                    <div className="border-r border-[#CBD5E1] pr-3">
+                    <div className="border-r border-[#CBD5E1] pr-4">
                       <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                         {design.customerCardTitle || 'BILLED TO'}
                       </div>
@@ -968,7 +980,7 @@ export default function InvoicePrintView({
                     </div>
 
                     {/* Invoice Details on Right */}
-                    <div className="pl-3 space-y-0.5 text-right">
+                    <div className="pl-4 space-y-0.5 text-right">
                       <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                         {design.invoiceMetaTitle || 'INVOICE DETAILS'}
                       </div>
@@ -995,9 +1007,9 @@ export default function InvoicePrintView({
                 )}
               </div>
 
-              {/* Line Items Table (Compact & proportional matching reference A4 layout) */}
-              <div className="py-2.5">
-                <table className="w-full text-left border-collapse border border-[#CBD5E1]">
+              {/* Line Items Table (Full 100% container width aligned flush with header and footer edges) */}
+              <div className="py-3">
+                <table className="w-full table-fixed text-left border-collapse border border-[#CBD5E1]">
                   <thead>
                     <tr className="text-[10px] uppercase font-bold bg-[#EEF2F9] text-[#0F172A]">
                       {design.showSerialColumn && (
@@ -1007,15 +1019,15 @@ export default function InvoicePrintView({
                       {design.showHsnColumn && (
                         <th className="py-1.5 px-2 text-center w-16 border-r border-[#CBD5E1]">HSN</th>
                       )}
-                      <th className="py-1.5 px-2 text-center w-12 border-r border-[#CBD5E1]">QTY</th>
+                      <th className="py-1.5 px-2 text-center w-11 border-r border-[#CBD5E1]">QTY</th>
                       {design.showUnitColumn && (
-                        <th className="py-1.5 px-2 text-center w-12 border-r border-[#CBD5E1]">UNIT</th>
+                        <th className="py-1.5 px-2 text-center w-14 border-r border-[#CBD5E1]">UNIT</th>
                       )}
                       {design.showDiscountColumn && (
                         <th className="py-1.5 px-2 text-center w-14 border-r border-[#CBD5E1]">DISC</th>
                       )}
                       <th className="py-1.5 px-2.5 text-right w-24 border-r border-[#CBD5E1]">PRICE / UNIT</th>
-                      <th className="py-1.5 px-2.5 text-right w-24">AMOUNT</th>
+                      <th className="py-1.5 px-2.5 text-right w-[100px]">AMOUNT</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#CBD5E1] text-[11px]">
@@ -1098,27 +1110,29 @@ export default function InvoicePrintView({
                 </table>
               </div>
 
-              {/* Amount in words and Financial summary */}
-              <div className="grid grid-cols-12 gap-3.5 py-2 border-t border-[#CBD5E1] invoice-avoid-break">
+              {/* Amount in words and Financial summary (Unified 12-col grid with consistent gap-4) */}
+              <div className="grid grid-cols-12 gap-4 pt-3 pb-1 border-t border-[#CBD5E1] invoice-avoid-break">
                 {/* Amount In Words & Optional Bank Info */}
-                <div className="col-span-7 pr-2">
-                  <div className="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    INVOICE AMOUNT IN WORDS:
-                  </div>
-                  <div className="font-bold text-slate-800 text-[11px] italic bg-[#F8FAFC] px-2.5 py-1.5 rounded-md border border-[#CBD5E1]">
-                    {numberToWords(grandTotal)}
+                <div className="col-span-7 space-y-2">
+                  <div>
+                    <div className="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      INVOICE AMOUNT IN WORDS:
+                    </div>
+                    <div className="font-bold text-slate-800 text-[11px] italic bg-[#F8FAFC] px-2.5 py-1.5 rounded-md border border-[#CBD5E1]">
+                      {numberToWords(grandTotal)}
+                    </div>
                   </div>
 
                   {/* Quality Guarantee Box */}
-                  <div className="mt-2 px-2.5 py-1.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] text-slate-700 leading-snug">
+                  <div className="px-2.5 py-1.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] text-slate-700 leading-snug">
                     <span className="font-bold text-[#1E3A8A] block mb-0.5">Description & Condition:</span>
                     {dynamicContent.descriptionNote}
                   </div>
 
                   {/* Bank & UPI Details (Side Position) */}
                   {design.bankDetailsPosition === 'left' && (
-                    <div className="mt-2 flex items-start gap-3 px-2.5 py-2 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] leading-snug">
-                      <div className="flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-3 px-2.5 py-2 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] leading-snug">
+                      <div className="flex-1 min-w-0 space-y-0.5">
                         <span className="font-bold block mb-0.5 text-[#1E3A8A]">
                           Bank & Payment Details:
                         </span>
@@ -1134,7 +1148,7 @@ export default function InvoicePrintView({
                             crossOrigin="anonymous"
                             alt="UPI QR Code"
                             style={{ width: `${effectiveQrPx}px`, height: `${effectiveQrPx}px` }}
-                            className="rounded border border-[#CBD5E1] p-0.5 bg-white object-contain"
+                            className="rounded border border-[#CBD5E1] p-0.5 bg-white object-contain block mx-auto"
                           />
                           <span className="text-[8.5px] text-slate-500 block mt-0.5">Scan & Pay</span>
                         </div>
@@ -1264,11 +1278,11 @@ export default function InvoicePrintView({
                 </div>
               )}
 
-              {/* Terms and Signature Footer */}
-              <div className="grid grid-cols-12 gap-3 pt-3 items-end border-t border-[#CBD5E1] mt-3 invoice-avoid-break">
+              {/* Terms and Signature Footer (Aligned flush to left & right invoice edges with uniform gap-4) */}
+              <div className="grid grid-cols-12 gap-4 pt-3 items-end border-t border-[#CBD5E1] mt-3 invoice-avoid-break">
                 {/* Terms and Conditions */}
                 {design.termsPosition !== 'hidden' ? (
-                  <div className="col-span-8 text-[9.5px] text-slate-600 leading-snug pr-3">
+                  <div className="col-span-8 text-[9.5px] text-slate-600 leading-snug">
                     <div className="font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                       TERMS AND CONDITIONS:
                     </div>
@@ -1280,14 +1294,14 @@ export default function InvoicePrintView({
                   <div className="col-span-8"></div>
                 )}
 
-                {/* Authorized Signatory */}
+                {/* Authorized Signatory (Right-edge aligned flush with invoice margin) */}
                 <div
-                  className={`col-span-4 ${
+                  className={`col-span-4 flex flex-col ${
                     design.signatoryPosition === 'left'
-                      ? 'text-left'
+                      ? 'items-start text-left'
                       : design.signatoryPosition === 'center'
-                      ? 'text-center'
-                      : 'text-right'
+                      ? 'items-center text-center'
+                      : 'items-end text-right'
                   }`}
                 >
                   <div className="text-[10.5px] font-bold text-slate-900 mb-1">
@@ -1295,25 +1309,25 @@ export default function InvoicePrintView({
                   </div>
                   {design.showSignatureImage && (
                     <div
-                      className={`relative ${
-                        design.signatoryPosition === 'left'
-                          ? 'mr-auto ml-0'
-                          : design.signatoryPosition === 'center'
-                          ? 'mx-auto'
-                          : 'ml-auto mr-0'
-                      }`}
+                      className="relative"
                       style={{ height: `${effectiveSigPx}px`, width: '112px' }}
                     >
                       <img
                         src={business.signatureUrl || '/brand/signature.jpeg'}
                         crossOrigin="anonymous"
                         alt="Authorized Signatory"
-                        className="w-full h-full object-contain"
+                        className={`w-full h-full object-contain ${
+                          design.signatoryPosition === 'left'
+                            ? 'object-left'
+                            : design.signatoryPosition === 'center'
+                            ? 'object-center'
+                            : 'object-right'
+                        }`}
                       />
                     </div>
                   )}
                   <div
-                    className={`text-[10.5px] font-bold text-slate-800 border-t border-[#CBD5E1] pt-1 mt-1 ${
+                    className={`w-full text-[10.5px] font-bold text-slate-800 border-t border-[#CBD5E1] pt-1 mt-1 ${
                       design.signatoryPosition === 'left'
                         ? 'text-left'
                         : design.signatoryPosition === 'center'
@@ -1327,8 +1341,9 @@ export default function InvoicePrintView({
               </div>
 
               {/* Footer Note */}
-              <div className="mt-3 pt-2 border-t border-[#CBD5E1] text-center text-[9.5px] text-slate-400 invoice-avoid-break">
+              <div className="mt-3 pt-2.5 border-t border-[#CBD5E1] text-center text-[9.5px] text-slate-400 invoice-avoid-break">
                 {design.footerText || business.footer}
+              </div>
               </div>
             </div>
           </div>

@@ -91,6 +91,7 @@ body {
 }
 
 /* Dedicated Invoice Preview Scaling & Print Rules for Single-Page A4 Portrait (210 × 297 mm) */
+/* Unified margin/padding & box-sizing system shared across Preview, PDF Export, PNG, and Print */
 .invoice-preview-viewport {
   width: 100%;
   display: flex;
@@ -105,9 +106,23 @@ body {
 
 .invoice-a4-sheet {
   width: 210mm;
+  max-width: 210mm;
+  padding: 9mm 10mm;
   box-sizing: border-box;
   background: #ffffff;
   color: #0f172a;
+}
+
+.invoice-a4-sheet *,
+.invoice-a4-sheet *::before,
+.invoice-a4-sheet *::after {
+  box-sizing: border-box;
+}
+
+.invoice-a4-inner {
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 @media print {
@@ -170,11 +185,12 @@ body {
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 7mm 9mm !important;
+    padding: 9mm 10mm !important;
     margin: 0 auto !important;
     width: 210mm !important;
     max-width: 210mm !important;
     min-height: 0 !important;
+    box-sizing: border-box !important;
     background: #ffffff !important;
     page-break-after: avoid !important;
   }
