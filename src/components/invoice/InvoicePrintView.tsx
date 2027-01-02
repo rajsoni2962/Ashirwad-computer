@@ -788,7 +788,7 @@ export default function InvoicePrintView({
             >
               <div className="invoice-a4-inner">
               {/* Top Title Banner */}
-              <div className="w-full py-1.5 px-3 bg-[#EEF2F9] text-[#1E3A8A] font-bold text-[11px] tracking-wider uppercase text-center rounded">
+              <div className="w-full min-h-[26px] py-1.5 px-3 bg-[#EEF2F9] text-[#1E3A8A] font-bold text-[11px] tracking-wider uppercase flex items-center justify-center text-center leading-none rounded">
                 {getInvoiceTypeTitle(currentInvoice.invoiceType)}
               </div>
 
@@ -812,7 +812,7 @@ export default function InvoicePrintView({
                     }
                   >
                     <div
-                      className="relative rounded-xl overflow-hidden border border-[#CBD5E1] shrink-0 bg-white p-1"
+                      className="relative flex items-center justify-center rounded-xl overflow-hidden border border-[#CBD5E1] shrink-0 bg-white p-1"
                       style={{
                         width: `${effectiveLogoPx}px`,
                         height: `${effectiveLogoPx}px`,
@@ -830,7 +830,7 @@ export default function InvoicePrintView({
 
                 {/* Business Contact */}
                 <div
-                  className={
+                  className={`flex flex-col justify-center ${
                     design.logoPosition === 'center'
                       ? 'w-full text-center'
                       : design.logoPosition === 'hidden'
@@ -838,7 +838,7 @@ export default function InvoicePrintView({
                       : design.logoPosition === 'right'
                       ? 'col-span-9 order-1 text-left'
                       : 'col-span-9 order-2 text-right'
-                  }
+                  }`}
                 >
                   <h1 className="text-[20px] font-black tracking-tight text-slate-900 leading-tight">
                     <span>{business.companyName}</span>
@@ -883,36 +883,36 @@ export default function InvoicePrintView({
               </div>
 
               {/* Party and Invoice Details Row (Symmetric 50/50 split with centered divider) */}
-              <div className="grid grid-cols-2 gap-0 py-3 border-b border-[#CBD5E1] invoice-avoid-break">
+              <div className="grid grid-cols-2 gap-0 py-3 border-b border-[#CBD5E1] items-stretch invoice-avoid-break">
                 {design.swapCustomerMetaPosition ? (
                   <>
                     {/* Swapped: Invoice Details on Left */}
-                    <div className="border-r border-[#CBD5E1] pr-4 space-y-0.5 text-left">
-                      <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
+                    <div className="border-r border-[#CBD5E1] pr-4 flex flex-col justify-center space-y-1 text-left leading-snug">
+                      <div className="text-[10px] font-bold uppercase tracking-wider mb-0.5 text-[#1E3A8A]">
                         {design.invoiceMetaTitle || 'INVOICE DETAILS'}
                       </div>
-                      <div className="text-[10.5px] text-slate-600">
-                        <span>{getInvoiceNumberLabel(currentInvoice.invoiceType)}</span>{' '}
+                      <div className="text-[10.5px] text-slate-600 flex items-center justify-start gap-1">
+                        <span>{getInvoiceNumberLabel(currentInvoice.invoiceType)}</span>
                         <strong className="text-[11.5px] font-bold text-slate-900">{invoice.invoiceNumber}</strong>
                       </div>
-                      <div className="text-[10.5px] text-slate-600">
-                        <span>Date:</span>{' '}
+                      <div className="text-[10.5px] text-slate-600 flex items-center justify-start gap-1">
+                        <span>Date:</span>
                         <strong className="font-semibold text-slate-900">{formatDate(invoice.date)}</strong>
                       </div>
-                      <div className="text-[10.5px] text-slate-600">
-                        <span>Payment Mode:</span>{' '}
+                      <div className="text-[10.5px] text-slate-600 flex items-center justify-start gap-1">
+                        <span>Payment Mode:</span>
                         <strong className="font-semibold text-slate-900">{invoice.paymentMode || 'Cash'}</strong>
                       </div>
                       {invoice.dueDate && (
-                        <div className="text-[10.5px] text-slate-600">
-                          <span>Due Date:</span>{' '}
+                        <div className="text-[10.5px] text-slate-600 flex items-center justify-start gap-1">
+                          <span>Due Date:</span>
                           <span className="font-semibold text-slate-800">{formatDate(invoice.dueDate)}</span>
                         </div>
                       )}
                     </div>
 
                     {/* Bill To on Right */}
-                    <div className="pl-4 text-right">
+                    <div className="pl-4 flex flex-col justify-center text-right leading-snug">
                       <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                         {design.customerCardTitle || 'BILLED TO'}
                       </div>
@@ -947,7 +947,7 @@ export default function InvoicePrintView({
                 ) : (
                   <>
                     {/* Normal: Bill To on Left */}
-                    <div className="border-r border-[#CBD5E1] pr-4">
+                    <div className="border-r border-[#CBD5E1] pr-4 flex flex-col justify-center leading-snug">
                       <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                         {design.customerCardTitle || 'BILLED TO'}
                       </div>
@@ -980,25 +980,25 @@ export default function InvoicePrintView({
                     </div>
 
                     {/* Invoice Details on Right */}
-                    <div className="pl-4 space-y-0.5 text-right">
-                      <div className="text-[10px] font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
+                    <div className="pl-4 flex flex-col justify-center space-y-1 text-right leading-snug">
+                      <div className="text-[10px] font-bold uppercase tracking-wider mb-0.5 text-[#1E3A8A]">
                         {design.invoiceMetaTitle || 'INVOICE DETAILS'}
                       </div>
-                      <div className="text-[10.5px] text-slate-600">
-                        <span>{getInvoiceNumberLabel(currentInvoice.invoiceType)}</span>{' '}
+                      <div className="text-[10.5px] text-slate-600 flex items-center justify-end gap-1">
+                        <span>{getInvoiceNumberLabel(currentInvoice.invoiceType)}</span>
                         <strong className="text-[11.5px] font-bold text-slate-900">{invoice.invoiceNumber}</strong>
                       </div>
-                      <div className="text-[10.5px] text-slate-600">
-                        <span>Date:</span>{' '}
+                      <div className="text-[10.5px] text-slate-600 flex items-center justify-end gap-1">
+                        <span>Date:</span>
                         <strong className="font-semibold text-slate-900">{formatDate(invoice.date)}</strong>
                       </div>
-                      <div className="text-[10.5px] text-slate-600">
-                        <span>Payment Mode:</span>{' '}
+                      <div className="text-[10.5px] text-slate-600 flex items-center justify-end gap-1">
+                        <span>Payment Mode:</span>
                         <strong className="font-semibold text-slate-900">{invoice.paymentMode || 'Cash'}</strong>
                       </div>
                       {invoice.dueDate && (
-                        <div className="text-[10.5px] text-slate-600">
-                          <span>Due Date:</span>{' '}
+                        <div className="text-[10.5px] text-slate-600 flex items-center justify-end gap-1">
+                          <span>Due Date:</span>
                           <span className="font-semibold text-slate-800">{formatDate(invoice.dueDate)}</span>
                         </div>
                       )}
@@ -1007,27 +1007,27 @@ export default function InvoicePrintView({
                 )}
               </div>
 
-              {/* Line Items Table (Full 100% container width aligned flush with header and footer edges) */}
+              {/* Line Items Table (Full 100% container width, vertical-align: middle on all cells) */}
               <div className="py-3">
                 <table className="w-full table-fixed text-left border-collapse border border-[#CBD5E1]">
                   <thead>
                     <tr className="text-[10px] uppercase font-bold bg-[#EEF2F9] text-[#0F172A]">
                       {design.showSerialColumn && (
-                        <th className="py-1.5 px-2 w-8 text-center border-r border-[#CBD5E1]">#</th>
+                        <th className="py-2 px-2 w-8 text-center align-middle border-r border-[#CBD5E1]">#</th>
                       )}
-                      <th className="py-1.5 px-2.5 border-r border-[#CBD5E1]">ITEM NAME & SPECIFICATIONS</th>
+                      <th className="py-2 px-2.5 text-left align-middle border-r border-[#CBD5E1]">ITEM NAME & SPECIFICATIONS</th>
                       {design.showHsnColumn && (
-                        <th className="py-1.5 px-2 text-center w-16 border-r border-[#CBD5E1]">HSN</th>
+                        <th className="py-2 px-2 text-center align-middle w-16 border-r border-[#CBD5E1]">HSN</th>
                       )}
-                      <th className="py-1.5 px-2 text-center w-11 border-r border-[#CBD5E1]">QTY</th>
+                      <th className="py-2 px-2 text-center align-middle w-11 border-r border-[#CBD5E1]">QTY</th>
                       {design.showUnitColumn && (
-                        <th className="py-1.5 px-2 text-center w-14 border-r border-[#CBD5E1]">UNIT</th>
+                        <th className="py-2 px-2 text-center align-middle w-14 border-r border-[#CBD5E1]">UNIT</th>
                       )}
                       {design.showDiscountColumn && (
-                        <th className="py-1.5 px-2 text-center w-14 border-r border-[#CBD5E1]">DISC</th>
+                        <th className="py-2 px-2 text-center align-middle w-14 border-r border-[#CBD5E1]">DISC</th>
                       )}
-                      <th className="py-1.5 px-2.5 text-right w-24 border-r border-[#CBD5E1]">PRICE / UNIT</th>
-                      <th className="py-1.5 px-2.5 text-right w-[100px]">AMOUNT</th>
+                      <th className="py-2 px-2.5 text-right align-middle w-24 border-r border-[#CBD5E1]">PRICE / UNIT</th>
+                      <th className="py-2 px-2.5 text-right align-middle w-[100px]">AMOUNT</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#CBD5E1] text-[11px]">
@@ -1037,11 +1037,11 @@ export default function InvoicePrintView({
                         className="bg-white hover:bg-slate-50/50"
                       >
                         {design.showSerialColumn && (
-                          <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2 text-center font-medium text-slate-500 border-r border-[#CBD5E1]`}>
+                          <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2 text-center align-middle font-medium text-slate-500 border-r border-[#CBD5E1]`}>
                             {idx + 1}
                           </td>
                         )}
-                        <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2.5 border-r border-[#CBD5E1]`}>
+                        <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2.5 text-left align-middle border-r border-[#CBD5E1]`}>
                           <div className={`font-bold ${isCompactTable ? 'text-[10.5px]' : 'text-[11.5px]'} text-slate-900 leading-snug`}>
                             {item.description || item.product?.name}
                           </div>
@@ -1051,7 +1051,7 @@ export default function InvoicePrintView({
                             const hasWarranty = design.showWarrantyColumn && warrantyInfo.show;
                             if (!hasSerial && !hasWarranty) return null;
                             return (
-                              <div className="text-[9.5px] font-mono text-[#1E3A8A] font-semibold mt-0.5 flex flex-wrap items-center gap-1">
+                              <div className="text-[9.5px] font-mono text-[#1E3A8A] font-semibold mt-0.5 flex flex-wrap items-center gap-1 leading-snug">
                                 {hasSerial && <span>S/N: {item.serialNumber}</span>}
                                 {hasSerial && hasWarranty && <span>•</span>}
                                 {hasWarranty && <span>{warrantyInfo.formatted}</span>}
@@ -1060,27 +1060,27 @@ export default function InvoicePrintView({
                           })()}
                         </td>
                         {design.showHsnColumn && (
-                          <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2 text-center text-slate-600 border-r border-[#CBD5E1] tabular-nums`}>
+                          <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2 text-center align-middle text-slate-600 border-r border-[#CBD5E1] tabular-nums`}>
                             {item.hsn || '8471'}
                           </td>
                         )}
-                        <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2 text-center font-bold text-slate-900 border-r border-[#CBD5E1] tabular-nums`}>
+                        <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2 text-center align-middle font-bold text-slate-900 border-r border-[#CBD5E1] tabular-nums`}>
                           {item.quantity}
                         </td>
                         {design.showUnitColumn && (
-                          <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2 text-center text-slate-600 border-r border-[#CBD5E1]`}>
+                          <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2 text-center align-middle text-slate-600 border-r border-[#CBD5E1]`}>
                             {item.unit || 'Pcs'}
                           </td>
                         )}
                         {design.showDiscountColumn && (
-                          <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2 text-center text-emerald-700 font-semibold border-r border-[#CBD5E1] tabular-nums`}>
+                          <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2 text-center align-middle text-emerald-700 font-semibold border-r border-[#CBD5E1] tabular-nums`}>
                             {item.discountAmount ? formatCurrency(item.discountAmount) : '-'}
                           </td>
                         )}
-                        <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2.5 text-right text-slate-800 font-medium border-r border-[#CBD5E1] tabular-nums`}>
+                        <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2.5 text-right align-middle text-slate-800 font-medium border-r border-[#CBD5E1] tabular-nums`}>
                           {formatCurrency(item.rate)}
                         </td>
-                        <td className={`${isCompactTable ? 'py-1' : 'py-1.5'} px-2.5 text-right font-bold text-slate-900 ${isCompactTable ? 'text-[10.5px]' : 'text-[11.5px]'} tabular-nums`}>
+                        <td className={`${isCompactTable ? 'py-1.5' : 'py-2'} px-2.5 text-right align-middle font-bold text-slate-900 ${isCompactTable ? 'text-[10.5px]' : 'text-[11.5px]'} tabular-nums`}>
                           {formatCurrency(item.total)}
                         </td>
                       </tr>
@@ -1098,11 +1098,11 @@ export default function InvoicePrintView({
                           (design.showDiscountColumn ? 1 : 0) +
                           1
                         }
-                        className="py-1.5 px-2.5 text-right text-slate-900 border-r border-[#CBD5E1]"
+                        className="py-2 px-2.5 text-right align-middle text-slate-900 border-r border-[#CBD5E1]"
                       >
                         Total
                       </td>
-                      <td className="py-1.5 px-2.5 text-right font-bold text-slate-900 text-[11.5px] tabular-nums">
+                      <td className="py-2 px-2.5 text-right align-middle font-bold text-slate-900 text-[11.5px] tabular-nums">
                         {formatCurrency(invoice.subtotal)}
                       </td>
                     </tr>
@@ -1115,24 +1115,24 @@ export default function InvoicePrintView({
                 {/* Amount In Words & Optional Bank Info */}
                 <div className="col-span-7 space-y-2">
                   <div>
-                    <div className="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    <div className="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1 leading-none">
                       INVOICE AMOUNT IN WORDS:
                     </div>
-                    <div className="font-bold text-slate-800 text-[11px] italic bg-[#F8FAFC] px-2.5 py-1.5 rounded-md border border-[#CBD5E1]">
+                    <div className="min-h-[30px] flex items-center font-bold text-slate-800 text-[11px] italic bg-[#F8FAFC] px-2.5 py-1.5 rounded-md border border-[#CBD5E1] leading-snug">
                       {numberToWords(grandTotal)}
                     </div>
                   </div>
 
                   {/* Quality Guarantee Box */}
-                  <div className="px-2.5 py-1.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] text-slate-700 leading-snug">
+                  <div className="flex flex-col justify-center px-2.5 py-2 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] text-slate-700 leading-[1.4]">
                     <span className="font-bold text-[#1E3A8A] block mb-0.5">Description & Condition:</span>
-                    {dynamicContent.descriptionNote}
+                    <span>{dynamicContent.descriptionNote}</span>
                   </div>
 
                   {/* Bank & UPI Details (Side Position) */}
                   {design.bankDetailsPosition === 'left' && (
-                    <div className="flex items-center justify-between gap-3 px-2.5 py-2 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] leading-snug">
-                      <div className="flex-1 min-w-0 space-y-0.5">
+                    <div className="flex items-center justify-between gap-3 px-2.5 py-2 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] leading-[1.4]">
+                      <div className="flex-1 min-w-0 flex flex-col justify-center space-y-0.5">
                         <span className="font-bold block mb-0.5 text-[#1E3A8A]">
                           Bank & Payment Details:
                         </span>
@@ -1142,15 +1142,15 @@ export default function InvoicePrintView({
                         <div>UPI ID: <span className="font-mono font-bold text-[#1E3A8A]">{business.upiId}</span></div>
                       </div>
                       {design.showUpiQrCode && (
-                        <div className="text-center shrink-0">
+                        <div className="flex flex-col items-center justify-center text-center shrink-0">
                           <img
                             src={qrCodeUrl}
                             crossOrigin="anonymous"
                             alt="UPI QR Code"
                             style={{ width: `${effectiveQrPx}px`, height: `${effectiveQrPx}px` }}
-                            className="rounded border border-[#CBD5E1] p-0.5 bg-white object-contain block mx-auto"
+                            className="rounded border border-[#CBD5E1] p-0.5 bg-white object-contain block"
                           />
-                          <span className="text-[8.5px] text-slate-500 block mt-0.5">Scan & Pay</span>
+                          <span className="text-[8.5px] text-slate-500 leading-none mt-1">Scan & Pay</span>
                         </div>
                       )}
                     </div>
@@ -1159,17 +1159,17 @@ export default function InvoicePrintView({
 
                 {/* Calculations Breakdown (Rebalanced card — Received / Paid and Balance Due omitted) */}
                 <div className="col-span-5 text-[11px]">
-                  <div className="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  <div className="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1 leading-none">
                     AMOUNT SUMMARY:
                   </div>
                   <div className="bg-white rounded-md border border-[#CBD5E1] overflow-hidden">
-                    <div className="px-2.5 py-1.5 space-y-1">
-                      <div className="flex justify-between py-0.5 border-b border-slate-100">
+                    <div className="px-2.5 py-1.5 divide-y divide-slate-100">
+                      <div className="flex items-center justify-between py-1.5 leading-snug">
                         <span className="text-slate-600 font-medium">Sub Total:</span>
                         <span className="font-semibold text-slate-900 tabular-nums">{formatCurrency(invoice.subtotal)}</span>
                       </div>
                       {invoice.discountAmount > 0 && (
-                        <div className="flex justify-between py-0.5 border-b border-slate-100 text-emerald-700">
+                        <div className="flex items-center justify-between py-1.5 leading-snug text-emerald-700">
                           <span className="font-medium">Discount {invoice.discountPercent ? `(${invoice.discountPercent}%)` : ''}:</span>
                           <span className="font-semibold tabular-nums">- {formatCurrency(invoice.discountAmount)}</span>
                         </div>
@@ -1189,7 +1189,7 @@ export default function InvoicePrintView({
 
                         if (isExempt) {
                           return (
-                            <div className="flex justify-between py-0.5 border-b border-slate-100 text-slate-500">
+                            <div className="flex items-center justify-between py-1.5 leading-snug text-slate-500">
                               <span>GST (Exempt / Nil-Rated):</span>
                               <span className="font-medium tabular-nums">₹0.00 (0%)</span>
                             </div>
@@ -1200,13 +1200,13 @@ export default function InvoicePrintView({
                           return (
                             <>
                               {invoice.taxableAmount > 0 && (
-                                <div className="flex justify-between py-0.5 border-b border-slate-100">
+                                <div className="flex items-center justify-between py-1.5 leading-snug">
                                   <span className="text-slate-600 font-medium">Taxable Value:</span>
                                   <span className="font-semibold text-slate-800 tabular-nums">{formatCurrency(invoice.taxableAmount)}</span>
                                 </div>
                               )}
                               {invoice.igst > 0 && (
-                                <div className="flex justify-between py-0.5 border-b border-slate-100 text-slate-600">
+                                <div className="flex items-center justify-between py-1.5 leading-snug text-slate-600">
                                   <span className="font-medium">IGST (18%):</span>
                                   <span className="tabular-nums">{formatCurrency(invoice.igst)}</span>
                                 </div>
@@ -1218,19 +1218,19 @@ export default function InvoicePrintView({
                         return (
                           <>
                             {invoice.taxableAmount > 0 && (
-                              <div className="flex justify-between py-0.5 border-b border-slate-100">
+                              <div className="flex items-center justify-between py-1.5 leading-snug">
                                 <span className="text-slate-600 font-medium">Taxable Value:</span>
                                 <span className="font-semibold text-slate-800 tabular-nums">{formatCurrency(invoice.taxableAmount)}</span>
                               </div>
                             )}
                             {invoice.cgst > 0 && (
-                              <div className="flex justify-between py-0.5 border-b border-slate-100 text-slate-600">
+                              <div className="flex items-center justify-between py-1.5 leading-snug text-slate-600">
                                 <span className="font-medium">CGST (9%):</span>
                                 <span className="tabular-nums">{formatCurrency(invoice.cgst)}</span>
                               </div>
                             )}
                             {invoice.sgst > 0 && (
-                              <div className="flex justify-between py-0.5 border-b border-slate-100 text-slate-600">
+                              <div className="flex items-center justify-between py-1.5 leading-snug text-slate-600">
                                 <span className="font-medium">SGST (9%):</span>
                                 <span className="tabular-nums">{formatCurrency(invoice.sgst)}</span>
                               </div>
@@ -1239,7 +1239,7 @@ export default function InvoicePrintView({
                         );
                       })()}
                     </div>
-                    <div className="flex justify-between items-baseline px-2.5 py-2 bg-[#EEF2F9] border-t border-[#CBD5E1] text-[12.5px] font-bold text-[#0F172A]">
+                    <div className="flex items-center justify-between px-2.5 py-2.5 bg-[#EEF2F9] border-t border-[#CBD5E1] text-[12.5px] font-bold text-[#0F172A] leading-none">
                       <span>Grand Total:</span>
                       <span className="text-[14px] font-black text-[#1E3A8A] tabular-nums">
                         {formatCurrency(grandTotal)}
@@ -1251,7 +1251,7 @@ export default function InvoicePrintView({
 
               {/* Full Width Bank Details Option */}
               {design.bankDetailsPosition === 'full' && (
-                <div className="my-2 flex items-start gap-3 px-2.5 py-2 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] invoice-avoid-break">
+                <div className="my-2 flex items-center justify-between gap-3 px-2.5 py-2 bg-[#F8FAFC] rounded-md border border-[#CBD5E1] text-[10px] leading-[1.4] invoice-avoid-break">
                   <div className="flex-1 space-y-0.5">
                     <span className="font-bold block mb-0.5 text-[#1E3A8A]">
                       Bank & Payment Details:
@@ -1264,15 +1264,15 @@ export default function InvoicePrintView({
                     </div>
                   </div>
                   {design.showUpiQrCode && (
-                    <div className="text-center shrink-0">
+                    <div className="flex flex-col items-center justify-center text-center shrink-0">
                       <img
                         src={qrCodeUrl}
                         crossOrigin="anonymous"
                         alt="UPI QR Code"
                         style={{ width: `${effectiveQrPx}px`, height: `${effectiveQrPx}px` }}
-                        className="rounded border border-[#CBD5E1] p-0.5 bg-white object-contain"
+                        className="rounded border border-[#CBD5E1] p-0.5 bg-white object-contain block"
                       />
-                      <span className="text-[8.5px] text-slate-500 block mt-0.5">Scan & Pay</span>
+                      <span className="text-[8.5px] text-slate-500 leading-none mt-1">Scan & Pay</span>
                     </div>
                   )}
                 </div>
@@ -1282,11 +1282,11 @@ export default function InvoicePrintView({
               <div className="grid grid-cols-12 gap-4 pt-3 items-end border-t border-[#CBD5E1] mt-3 invoice-avoid-break">
                 {/* Terms and Conditions */}
                 {design.termsPosition !== 'hidden' ? (
-                  <div className="col-span-8 text-[9.5px] text-slate-600 leading-snug">
+                  <div className="col-span-8 text-[9.5px] text-slate-600 leading-[1.45]">
                     <div className="font-bold uppercase tracking-wider mb-1 text-[#1E3A8A]">
                       TERMS AND CONDITIONS:
                     </div>
-                    <div className="whitespace-pre-line text-slate-600 space-y-0.5">
+                    <div className="whitespace-pre-line text-slate-600">
                       {dynamicContent.termsList.join('\n')}
                     </div>
                   </div>
@@ -1304,12 +1304,12 @@ export default function InvoicePrintView({
                       : 'items-end text-right'
                   }`}
                 >
-                  <div className="text-[10.5px] font-bold text-slate-900 mb-1">
+                  <div className="text-[10.5px] font-bold text-slate-900 leading-snug mb-1">
                     For: {business.companyName}
                   </div>
                   {design.showSignatureImage && (
                     <div
-                      className="relative"
+                      className="relative flex items-center"
                       style={{ height: `${effectiveSigPx}px`, width: '112px' }}
                     >
                       <img
@@ -1327,7 +1327,7 @@ export default function InvoicePrintView({
                     </div>
                   )}
                   <div
-                    className={`w-full text-[10.5px] font-bold text-slate-800 border-t border-[#CBD5E1] pt-1 mt-1 ${
+                    className={`w-full text-[10.5px] font-bold text-slate-800 border-t border-[#CBD5E1] pt-1.5 mt-1 leading-none ${
                       design.signatoryPosition === 'left'
                         ? 'text-left'
                         : design.signatoryPosition === 'center'
@@ -1341,7 +1341,7 @@ export default function InvoicePrintView({
               </div>
 
               {/* Footer Note */}
-              <div className="mt-3 pt-2.5 border-t border-[#CBD5E1] text-center text-[9.5px] text-slate-400 invoice-avoid-break">
+              <div className="mt-3 pt-2.5 border-t border-[#CBD5E1] flex items-center justify-center text-center text-[9.5px] text-slate-400 leading-snug invoice-avoid-break">
                 {design.footerText || business.footer}
               </div>
               </div>

@@ -197,6 +197,11 @@ export async function captureInvoiceElementToCanvas(
       clonedElement.style.maxWidth = '210mm';
       clonedElement.style.backgroundColor = '#ffffff';
 
+      // Ensure table cells explicitly preserve vertical-align: middle inside html2canvas
+      clonedElement.querySelectorAll<HTMLTableCellElement>('th, td').forEach((cell) => {
+        cell.style.verticalAlign = 'middle';
+      });
+
       // 3. Apply resolved standard rgb()/rgba() colors to every cloned node so html2canvas
       //    never fails on Tailwind v4 oklch() / color-mix() values
       const clonedNodes = [

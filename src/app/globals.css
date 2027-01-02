@@ -125,6 +125,16 @@ body {
   padding: 0;
 }
 
+.invoice-a4-sheet table {
+  border-collapse: collapse;
+}
+
+.invoice-a4-sheet table th,
+.invoice-a4-sheet table td {
+  vertical-align: middle !important;
+  line-height: 1.35;
+}
+
 @media print {
   @page {
     size: A4 portrait;
