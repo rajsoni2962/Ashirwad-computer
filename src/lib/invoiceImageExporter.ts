@@ -1,6 +1,7 @@
 'use client';
 
 import html2canvas from 'html2canvas';
+import { toCanvas as domToCanvas } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 
 export interface InvoiceImageOptions {
@@ -132,6 +133,13 @@ async function waitForPreviewAssets(element: HTMLElement): Promise<void> {
 /**
  * Captures the EXACT rendered Preview invoice DOM element (`#printable-invoice-document`)
  * into a high-resolution HTML Canvas without modifying the live Preview tab.
+ *
+ * Primary engine: `html-to-image` (SVG <foreignObject> rendered by the browser's own
+ * native layout & font engine — guarantees pixel-exact text baseline, vertical centering,
+ * flex/grid alignment, borders, logo, QR code, and signature matching the Preview tab).
+ *
+ * Fallback engine: `html2canvas` with Tailwind Preflight `img { display: block }` FontMetrics
+ * baseline fix + Tailwind v4 `oklch()`/`oklab()`/`color-mix()` color sanitization.
  */
 export async function captureInvoiceElementToCanvas(
   element: HTMLElement,
@@ -140,7 +148,53 @@ export async function captureInvoiceElementToCanvas(
   const scale = options.scale !== undefined ? options.scale : 2.5;
   await waitForPreviewAssets(element);
 
+  // 1. Primary: Browser-native <foreignObject> capture (100% identical to Chrome/Edge Preview)
+  const cssW = element.offsetWidth || 794;
+  const cssH = element.offsetHeight || 1123;
+  const nativeStyle = {
+    margin: '0',
+    padding: '9mm 10mm',
+    boxSizing: 'border-box',
+    boxShadow: 'none',
+    border: 'none',
+    borderRadius: '0',
+    transform: 'none',
+    width: '210mm',
+    maxWidth: '210mm',
+    backgroundColor: '#ffffff',
+  };
+
+  for (const skipFonts of [false, true]) {
+    try {
+      const nativeCanvas = await domToCanvas(element, {
+        pixelRatio: scale,
+        backgroundColor: '#ffffff',
+        width: cssW,
+        height: cssH,
+        cacheBust: false,
+        skipFonts,
+        style: nativeStyle,
+      });
+      if (nativeCanvas && nativeCanvas.width > 0 && nativeCanvas.height > 0) {
+        return nativeCanvas;
+      }
+    } catch (nativeErr) {
+      if (skipFonts) {
+        console.warn('Browser-native invoice capture fell back to html2canvas:', nativeErr);
+      }
+    }
+  }
+
+  // 2. Fallback: html2canvas with FontMetrics baseline fix for Tailwind Preflight `img { display: block }`
   const resolveColor = createCssColorResolver();
+
+  // Temporarily fix html2canvas FontMetrics probe <img> in document.body so Tailwind's global
+  // `img { display: block }` never drops the 1×1 baseline probe onto a new line.
+  const h2cFixStyle = document.createElement('style');
+  h2cFixStyle.id = '__h2c_fontmetrics_baseline_fix';
+  h2cFixStyle.textContent =
+    'body > div[style*="visibility: hidden"] > img[width="1"][height="1"] { display: inline !important; vertical-align: baseline !important; }';
+  document.head.appendChild(h2cFixStyle);
 
   // Snapshot resolved standard RGB colors from the live Preview DOM before cloning
   const liveNodes = [element, ...Array.from(element.querySelectorAll<HTMLElement>('*'))];
@@ -167,92 +221,96 @@ export async function captureInvoiceElementToCanvas(
     return snap;
   });
 
-  return await html2canvas(element, {
-    scale,
-    useCORS: true,
-    allowTaint: true,
-    backgroundColor: '#ffffff',
-    logging: false,
-    windowWidth: 1200,
-    onclone: (clonedDoc, clonedElement) => {
-      // 1. Reset any responsive preview scaling / hidden offscreen opacity on ancestor wrappers
-      let parent = clonedElement.parentElement;
-      while (parent && parent !== clonedDoc.body) {
-        parent.style.transform = 'none';
-        parent.style.opacity = '1';
-        parent.style.overflow = 'visible';
-        parent.style.width = 'auto';
-        parent.style.height = 'auto';
-        parent = parent.parentElement;
-      }
-
-      // 2. Enforce exact unified A4 container dimensions & margins matching Preview and @media print
-      clonedElement.style.margin = '0';
-      clonedElement.style.padding = '9mm 10mm';
-      clonedElement.style.boxSizing = 'border-box';
-      clonedElement.style.boxShadow = 'none';
-      clonedElement.style.border = 'none';
-      clonedElement.style.borderRadius = '0';
-      clonedElement.style.width = '210mm';
-      clonedElement.style.maxWidth = '210mm';
-      clonedElement.style.backgroundColor = '#ffffff';
-
-      // Ensure table cells explicitly preserve vertical-align: middle inside html2canvas
-      clonedElement.querySelectorAll<HTMLTableCellElement>('th, td').forEach((cell) => {
-        cell.style.verticalAlign = 'middle';
-      });
-
-      // 3. Apply resolved standard rgb()/rgba() colors to every cloned node so html2canvas
-      //    never fails on Tailwind v4 oklch() / color-mix() values
-      const clonedNodes = [
-        clonedElement,
-        ...Array.from(clonedElement.querySelectorAll<HTMLElement>('*')),
-      ];
-      clonedNodes.forEach((clonedNode, i) => {
-        const snap = resolvedColorSnapshots[i];
-        if (!snap) return;
-        for (const [prop, rgbVal] of Object.entries(snap)) {
-          (clonedNode.style as any)[prop] = rgbVal;
+  try {
+    return await html2canvas(element, {
+      scale,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#ffffff',
+      logging: false,
+      windowWidth: 1200,
+      onclone: (clonedDoc, clonedElement) => {
+        // 1. Reset any responsive preview scaling / hidden offscreen opacity on ancestor wrappers
+        let parent = clonedElement.parentElement;
+        while (parent && parent !== clonedDoc.body) {
+          parent.style.transform = 'none';
+          parent.style.opacity = '1';
+          parent.style.overflow = 'visible';
+          parent.style.width = 'auto';
+          parent.style.height = 'auto';
+          parent = parent.parentElement;
         }
-      });
 
-      // 4. Sanitize both inline <style> tags AND linked Next.js Tailwind v4 stylesheets in clonedDoc
-      //    so html2canvas never aborts on oklch() / oklab() / color-mix() in production builds
-      try {
-        const liveSheets = Array.from(document.styleSheets);
-        const linkedTags = Array.from(
-          clonedDoc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')
-        );
-        for (const linkTag of linkedTags) {
-          const href = linkTag.href || linkTag.getAttribute('href') || '';
-          const matchingSheet = liveSheets.find(
-            (s) => s.href && (s.href === href || s.href.endsWith(href))
+        // 2. Enforce exact unified A4 container dimensions & margins matching Preview and @media print
+        clonedElement.style.margin = '0';
+        clonedElement.style.padding = '9mm 10mm';
+        clonedElement.style.boxSizing = 'border-box';
+        clonedElement.style.boxShadow = 'none';
+        clonedElement.style.border = 'none';
+        clonedElement.style.borderRadius = '0';
+        clonedElement.style.width = '210mm';
+        clonedElement.style.maxWidth = '210mm';
+        clonedElement.style.backgroundColor = '#ffffff';
+
+        // Ensure table cells explicitly preserve vertical-align: middle inside html2canvas
+        clonedElement.querySelectorAll<HTMLTableCellElement>('th, td').forEach((cell) => {
+          cell.style.verticalAlign = 'middle';
+        });
+
+        // 3. Apply resolved standard rgb()/rgba() colors to every cloned node so html2canvas
+        //    never fails on Tailwind v4 oklch() / color-mix() values
+        const clonedNodes = [
+          clonedElement,
+          ...Array.from(clonedElement.querySelectorAll<HTMLElement>('*')),
+        ];
+        clonedNodes.forEach((clonedNode, i) => {
+          const snap = resolvedColorSnapshots[i];
+          if (!snap) return;
+          for (const [prop, rgbVal] of Object.entries(snap)) {
+            (clonedNode.style as any)[prop] = rgbVal;
+          }
+        });
+
+        // 4. Sanitize both inline <style> tags AND linked Next.js Tailwind v4 stylesheets in clonedDoc
+        //    so html2canvas never aborts on oklch() / oklab() / color-mix() in production builds
+        try {
+          const liveSheets = Array.from(document.styleSheets);
+          const linkedTags = Array.from(
+            clonedDoc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')
           );
-          if (!matchingSheet) continue;
-          try {
-            const rulesText = Array.from(matchingSheet.cssRules || [])
-              .map((r) => r.cssText)
-              .join('\n');
-            if (UNSUPPORTED_COLOR_FN_RE.test(rulesText)) {
-              const replacementStyle = clonedDoc.createElement('style');
-              replacementStyle.textContent = sanitizeCssTextColors(rulesText, resolveColor);
-              linkTag.parentNode?.insertBefore(replacementStyle, linkTag);
-              linkTag.remove();
+          for (const linkTag of linkedTags) {
+            const href = linkTag.href || linkTag.getAttribute('href') || '';
+            const matchingSheet = liveSheets.find(
+              (s) => s.href && (s.href === href || s.href.endsWith(href))
+            );
+            if (!matchingSheet) continue;
+            try {
+              const rulesText = Array.from(matchingSheet.cssRules || [])
+                .map((r) => r.cssText)
+                .join('\n');
+              if (UNSUPPORTED_COLOR_FN_RE.test(rulesText)) {
+                const replacementStyle = clonedDoc.createElement('style');
+                replacementStyle.textContent = sanitizeCssTextColors(rulesText, resolveColor);
+                linkTag.parentNode?.insertBefore(replacementStyle, linkTag);
+                linkTag.remove();
+              }
+            } catch {
+              // Skip cross-origin stylesheets that cannot be read
             }
-          } catch {
-            // Skip cross-origin stylesheets that cannot be read
+          }
+        } catch {}
+
+        const styleTags = Array.from(clonedDoc.querySelectorAll('style'));
+        for (const tag of styleTags) {
+          if (tag.textContent && UNSUPPORTED_COLOR_FN_RE.test(tag.textContent)) {
+            tag.textContent = sanitizeCssTextColors(tag.textContent, resolveColor);
           }
         }
-      } catch {}
-
-      const styleTags = Array.from(clonedDoc.querySelectorAll('style'));
-      for (const tag of styleTags) {
-        if (tag.textContent && UNSUPPORTED_COLOR_FN_RE.test(tag.textContent)) {
-          tag.textContent = sanitizeCssTextColors(tag.textContent, resolveColor);
-        }
-      }
-    },
-  });
+      },
+    });
+  } finally {
+    h2cFixStyle.remove();
+  }
 }
 
 /**
