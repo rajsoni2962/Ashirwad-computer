@@ -68,7 +68,7 @@ export const DEFAULT_INVOICE_DESIGN: InvoiceDesignConfig = {
   fontSizeScale: 'normal',
 
   logoPosition: 'left',
-  logoSize: 76,
+  logoSize: 108,
   companyDetailsAlign: 'left',
   showTagline: true,
   showGstinBadge: false,
@@ -88,7 +88,7 @@ export const DEFAULT_INVOICE_DESIGN: InvoiceDesignConfig = {
 
   bankDetailsPosition: 'left',
   showUpiQrCode: true,
-  qrCodeSize: 58,
+  qrCodeSize: 78,
   termsPosition: 'full',
   signatoryPosition: 'right',
   signatoryTitle: 'Authorized Signatory',
