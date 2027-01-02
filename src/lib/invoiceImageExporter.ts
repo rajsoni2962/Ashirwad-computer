@@ -153,7 +153,7 @@ export async function captureInvoiceElementToCanvas(
   const cssH = element.offsetHeight || 1123;
   const nativeStyle = {
     margin: '0',
-    padding: '9mm 10mm',
+    padding: '8mm 10mm',
     boxSizing: 'border-box',
     boxShadow: 'none',
     border: 'none',
@@ -243,7 +243,7 @@ export async function captureInvoiceElementToCanvas(
 
         // 2. Enforce exact unified A4 container dimensions & margins matching Preview and @media print
         clonedElement.style.margin = '0';
-        clonedElement.style.padding = '9mm 10mm';
+        clonedElement.style.padding = '8mm 10mm';
         clonedElement.style.boxSizing = 'border-box';
         clonedElement.style.boxShadow = 'none';
         clonedElement.style.border = 'none';

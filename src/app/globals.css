@@ -96,7 +96,8 @@ body {
   width: 100%;
   display: flex;
   justify-content: center;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: visible;
 }
 
 .invoice-preview-stage {
@@ -107,7 +108,7 @@ body {
 .invoice-a4-sheet {
   width: 210mm;
   max-width: 210mm;
-  padding: 9mm 10mm;
+  padding: 8mm 10mm;
   box-sizing: border-box;
   background: #ffffff;
   color: #0f172a;
@@ -195,7 +196,7 @@ body {
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 9mm 10mm !important;
+    padding: 8mm 10mm !important;
     margin: 0 auto !important;
     width: 210mm !important;
     max-width: 210mm !important;
