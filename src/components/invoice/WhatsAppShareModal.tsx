@@ -28,6 +28,7 @@ import {
   getSanitizedInvoiceImageFilename,
   copyInvoiceImageToClipboard,
   blobToFile,
+  generateInvoicePdfFromPreviewElement,
 } from '@/lib/invoiceImageExporter';
 import InvoicePrintView from '@/components/invoice/InvoicePrintView';
 
@@ -190,16 +191,18 @@ Repair | Upgrade | Build | Service`;
   const handleDirectDownloadPdf = async () => {
     setGenerating(true);
     try {
-      const fullData = await getFullInvoiceData();
-      const { blob, filename } = await generateInvoicePdf(fullData, settings, {
-        design,
-        showHsn,
-      });
+      const targetElement = getTargetElement();
+      if (!targetElement) {
+        throw new Error('Invoice preview element not found');
+      }
+      const { blob, filename } = await generateInvoicePdfFromPreviewElement(
+        targetElement,
+        invoice.invoiceNumber
+      );
       downloadPdfBlob(blob, filename);
     } catch (err: any) {
-      console.error('Direct PDF generation error, using server fallback:', err);
-      const q = typeof showHsn === 'boolean' ? `?showHsn=${showHsn}` : '';
-      window.location.href = `/api/invoices/${invoice.id}/pdf${q}`;
+      console.error('Preview-to-PDF direct download error:', err);
+      alert('Failed to download PDF from invoice preview. Please try again.');
     } finally {
       setGenerating(false);
     }
@@ -256,11 +259,14 @@ Repair | Upgrade | Build | Service`;
 
     try {
       if (shareFormat === 'pdf') {
-        const fullData = await getFullInvoiceData();
-        const result = await generateInvoicePdf(fullData, settings, {
-          design,
-          showHsn,
-        });
+        const targetElement = getTargetElement();
+        if (!targetElement) {
+          throw new Error('Invoice preview element not found for PDF capture');
+        }
+        const result = await generateInvoicePdfFromPreviewElement(
+          targetElement,
+          invoice.invoiceNumber
+        );
         const pdfFile = result.file;
         const pdfBlob = result.blob;
         const filename = result.filename;
@@ -350,23 +356,28 @@ Repair | Upgrade | Build | Service`;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      {/* Offscreen invoice rendering container for background image capture */}
+      {/* Offscreen Preview container used ONLY when opened outside the Preview tab */}
       <div
         ref={offscreenContainerRef}
         aria-hidden="true"
+        className="print:hidden"
         style={{
           position: 'fixed',
           left: '-9999px',
           top: 0,
           width: '210mm',
-          minHeight: '297mm',
           backgroundColor: '#ffffff',
-          opacity: 0,
+          opacity: 1,
           pointerEvents: 'none',
-          zIndex: -1,
+          zIndex: -9999,
         }}
       >
-        <InvoicePrintView invoice={invoice} settings={settings} isDesignerPreview={true} />
+        <InvoicePrintView
+          invoice={invoice}
+          settings={settings}
+          customDesign={design}
+          isDesignerPreview={true}
+        />
       </div>
 
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150 border border-slate-100 flex flex-col max-h-[92vh]">

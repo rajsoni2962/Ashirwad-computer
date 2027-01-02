@@ -37,6 +37,7 @@ import ThermalPrintModal from '@/components/invoice/ThermalPrintModal';
 import {
   downloadInvoiceImage,
   copyInvoiceImageToClipboard,
+  generateInvoicePdfFromPreviewElement,
 } from '@/lib/invoiceImageExporter';
 
 import {
@@ -190,65 +191,42 @@ export default function InvoicePrintView({
     }
   };
 
-  const handlePrint = async () => {
-    try {
-      const { blob } = await generateInvoicePdf(currentInvoice, business, {
-        design,
-        showHsn: effectiveShowHsn,
-      });
-      const blobUrl = URL.createObjectURL(blob);
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
-      iframe.src = blobUrl;
-      document.body.appendChild(iframe);
-      iframe.onload = () => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => {
-          document.body.removeChild(iframe);
-          URL.revokeObjectURL(blobUrl);
-        }, 60000);
-      };
-    } catch {
-      window.print();
-    }
+  // Print directly uses the exact rendered Preview DOM (`#printable-invoice-document`) via @media print
+  const handlePrint = () => {
+    window.print();
   };
 
+  // View PDF exports the exact rendered Preview DOM (`#printable-invoice-document`) to A4 portrait PDF
   const handleViewPdf = async () => {
+    if (!printRef.current) return;
     setViewing(true);
     try {
-      const { blob, filename } = await generateInvoicePdf(currentInvoice, business, {
-        design,
-        showHsn: effectiveShowHsn,
-      });
+      const { blob, filename } = await generateInvoicePdfFromPreviewElement(
+        printRef.current,
+        currentInvoice.invoiceNumber
+      );
       viewPdfBlob(blob, filename);
     } catch (err: any) {
-      console.error('Client PDF view error, using server fallback:', err);
-      window.open(
-        `/api/invoices/${currentInvoice.id}/pdf?inline=true&showHsn=${effectiveShowHsn}`,
-        '_blank'
-      );
+      console.error('Preview-to-PDF view error:', err);
+      alert('Failed to generate PDF from invoice preview. Please try again.');
     } finally {
       setViewing(false);
     }
   };
 
+  // Download PDF exports the exact rendered Preview DOM (`#printable-invoice-document`) to A4 portrait PDF
   const handleDownload = async () => {
+    if (!printRef.current) return;
     setDownloading(true);
     try {
-      const { blob, filename } = await generateInvoicePdf(currentInvoice, business, {
-        design,
-        showHsn: effectiveShowHsn,
-      });
+      const { blob, filename } = await generateInvoicePdfFromPreviewElement(
+        printRef.current,
+        currentInvoice.invoiceNumber
+      );
       downloadPdfBlob(blob, filename);
     } catch (err: any) {
-      console.error('Client PDF generation error, using server fallback:', err);
-      window.location.href = `/api/invoices/${currentInvoice.id}/pdf?showHsn=${effectiveShowHsn}`;
+      console.error('Preview-to-PDF download error:', err);
+      alert('Failed to download PDF from invoice preview. Please try again.');
     } finally {
       setDownloading(false);
     }
@@ -1452,6 +1430,7 @@ export default function InvoicePrintView({
         onClose={() => setIsImageModalOpen(false)}
         invoice={currentInvoice}
         settings={business}
+        customDesign={design}
         onShareWhatsApp={() => {
           setIsImageModalOpen(false);
           setIsWhatsAppOpen(true);

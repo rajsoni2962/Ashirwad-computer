@@ -33,7 +33,8 @@ import {
   ZoomOut,
   Maximize2
 } from 'lucide-react';
-import { generateInvoicePdfFromElement, downloadPdfBlob } from '@/lib/invoicePdfGenerator';
+import { downloadPdfBlob } from '@/lib/invoicePdfGenerator';
+import { generateInvoicePdfFromPreviewElement } from '@/lib/invoiceImageExporter';
 import {
   YearlyInvoiceSeriesMap,
   DEFAULT_2027_SERIES,
@@ -337,16 +338,14 @@ export default function InvoiceDesignerPage() {
 
   const previewInvoice = previewSample === 'laptop' ? sampleLaptopInvoice : samplePartsInvoice;
 
-  // Test Download
+  // Test Download — exports the exact live Preview DOM directly to A4 portrait PDF
   const handleTestDownload = async () => {
     const el = document.getElementById('printable-invoice-document');
     if (!el) return;
     try {
-      const { blob, filename } = await generateInvoicePdfFromElement(
+      const { blob, filename } = await generateInvoicePdfFromPreviewElement(
         el,
-        previewInvoice.invoiceNumber,
-        previewInvoice,
-        settings
+        previewInvoice.invoiceNumber
       );
       downloadPdfBlob(blob, filename);
     } catch (err) {

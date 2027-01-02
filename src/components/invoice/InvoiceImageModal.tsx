@@ -24,6 +24,7 @@ interface InvoiceImageModalProps {
   onClose: () => void;
   invoice: any;
   settings?: any;
+  customDesign?: any;
   sourceElementId?: string; // Optional ID if invoice is already in DOM
   onShareWhatsApp?: () => void;
 }
@@ -33,6 +34,7 @@ export default function InvoiceImageModal({
   onClose,
   invoice,
   settings,
+  customDesign,
   sourceElementId = 'printable-invoice-document',
   onShareWhatsApp,
 }: InvoiceImageModalProps) {
@@ -300,6 +302,7 @@ export default function InvoiceImageModal({
       {/* Hidden Offscreen Container for rendering when invoice DOM element is not on page */}
       <div
         ref={offscreenContainerRef}
+        className="print:hidden"
         style={{
           position: 'fixed',
           left: -9999,
@@ -316,6 +319,7 @@ export default function InvoiceImageModal({
         <InvoicePrintView
           invoice={invoice}
           settings={settings}
+          customDesign={customDesign}
           isDesignerPreview={true}
         />
       </div>
